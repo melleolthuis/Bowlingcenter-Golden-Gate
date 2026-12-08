@@ -11,8 +11,9 @@ function gekozen($waarde, $keuze, string $attribuut = ' selected'): string
 /**
  * Toont de velden. $w = de ingevulde waarden, $fouten = foutmeldingen per veld, $banen = alle banen.
  * $nieuw = true bij een nieuwe reservering: dan kan de baan "automatisch" zijn en is er een hekjes-keuze.
+ * $kiesBaan = false (klant): geen baankeuze, het systeem kiest een vrije baan.
  */
-function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieuw): void
+function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieuw, bool $kiesBaan = true): void
 {
 ?>
 <?php toonVeld('datum', 'Datum', 'date', $w['datum'], $fouten); ?>
@@ -36,6 +37,7 @@ function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieu
                     <?= veldFout($fouten, 'uren') ?>
                 </div>
             </div>
+<?php if ($kiesBaan): ?>
             <div class="veld<?= isset($fouten['baan']) ? ' veld-met-fout' : '' ?>">
                 <label for="baan">Baan</label>
                 <select id="baan" name="baan">
@@ -48,6 +50,7 @@ function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieu
                 </select>
                 <?= veldFout($fouten, 'baan') ?>
             </div>
+<?php endif; ?>
 <?php if ($nieuw): ?>
             <label class="vink"><input type="checkbox" name="alleen_hekjes" value="1"<?= gekozen($w['alleen_hekjes'], '1', ' checked') ?>> <span>Alleen een baan met hekjes (voor kinderen)</span></label>
 <?php endif; ?>
