@@ -352,6 +352,11 @@ function medewerkerValideerReservering(array $invoer, ?int $nu = null): array
     if (!array_key_exists((string) ($invoer['snackpakket'] ?? ''), SNACKPAKKETTEN)) {
         $fouten['snackpakket'] = 'Kies een snackpakket uit de lijst.';
     }
+    // Feest: een kinderpartij en een vrijgezellenfeest tegelijk kan niet, kies er hoogstens één
+    $isAan = fn($sleutel) => in_array($invoer[$sleutel] ?? '', ['1', 1, true], true);
+    if ($isAan('kinderpartij') && $isAan('vrijgezellenfeest')) {
+        $fouten['feest'] = 'Kies een kinderpartij of een vrijgezellenfeest, niet allebei.';
+    }
     $baan = trim((string) ($invoer['baan'] ?? ''));
     if ($baan !== '' && (medewerkerGetal($baan) === null || (int) $baan < 0 || (int) $baan > AANTAL_BANEN)) {
         $fouten['baan'] = 'Deze baan bestaat niet.';
@@ -470,4 +475,287 @@ function medewerkerReserveringMetId(PDO $pdo, int $id): ?array
     $stmt = $pdo->prepare('SELECT r.*, b.nummer AS baan_nummer FROM reserveringen r JOIN banen b ON b.id = r.baan_id WHERE r.id = ?');
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
+}
+
+// ===========================================================================
+// Reserveringen bekijken, wijzigen en annuleren (eis 12 en 13, reserveringen.php)
+// ===========================================================================
+
+/** Hoeveel reserveringen er per pagina in de lijst staan. */
+const RESERVERINGEN_PER_PAGINA = 25;
+
+// ---------------------------------------------------------------------------
+// Pure functies (geen database): getest in tests/medewerker_test.php
+// ---------------------------------------------------------------------------
+
+/**
+ * Mag de medewerker deze reservering nog wijzigen of annuleren?
+ * Alleen als hij actief is en nog niet is begonnen. Een medewerker heeft geen 24-uursgrens (dat is alleen voor klanten).
+ * $nu is een parameter zodat de test een vaste tijd kan geven.
+ */
+function medewerkerMagBewerken(array $reservering, ?int $nu = null): bool
+{
+    $nu = $nu ?? time();
+    if ($reservering['status'] !== 'actief') {
+        return false;
+    }
+    $start = strtotime($reservering['datum'] . ' ' . sprintf('%02d:00:00', (int) $reservering['start_uur']));
+    return $start > $nu;
+}
+
+/**
+ * De waarden die bij annuleren in de reservering komen, of null als annuleren niet kan (al geannuleerd).
+ * De tijd van annuleren (geannuleerd_op) zet de database zelf met NOW().
+ */
+function annuleerWaarden(array $reservering, int $medewerkerId): ?array
+{
+    if ($reservering['status'] !== 'actief') {
+        return null;
+    }
+    return ['status' => 'geannuleerd', 'geannuleerd_door' => $medewerkerId];
+}
+
+/** Leesbaar label en kleurklasse voor de status. Het label is tekst, de kleur is alleen extra. */
+function medewerkerStatusLabel(string $status): array
+{
+    return $status === 'actief'
+        ? ['tekst' => 'Actief', 'klasse' => 'badge-groen']
+        : ['tekst' => 'Geannuleerd', 'klasse' => 'badge-rood'];
+}
+
+/** De opties van een reservering als lijstje tekst, bijvoorbeeld ['Snackpakket basis', 'Kinderpartij']. Leeg = geen opties. */
+function medewerkerOpties(array $reservering): array
+{
+    $opties = [];
+    if ($reservering['snackpakket'] !== 'geen') {
+        $opties[] = SNACKPAKKETTEN[$reservering['snackpakket']];
+    }
+    if ($reservering['kinderpartij']) {
+        $opties[] = 'Kinderpartij';
+    }
+    if ($reservering['vrijgezellenfeest']) {
+        $opties[] = 'Vrijgezellenfeest';
+    }
+    return $opties;
+}
+
+/** Maakt een zoekterm veilig voor LIKE: % en _ zijn jokertekens en worden gewone tekens. Escape-teken is | (zie de SQL). */
+function medewerkerLikeEscape(string $tekst): string
+{
+    return str_replace(['|', '%', '_'], ['||', '|%', '|_'], $tekst);
+}
+
+/**
+ * Maakt van de GET-waarden een nette filter: ['van', 'tot', 'status', 'zoek', 'pagina'].
+ * Zonder GET-waarden (eerste bezoek) tonen we reserveringen van vandaag en later.
+ * Leegmaken van het veld 'van' (formulier verstuurd) betekent: geen ondergrens.
+ * Ongeldige waarden worden weggelaten, zodat er nooit rommel in de SQL komt.
+ */
+function medewerkerNormaliseerFilter(array $get, string $vandaag): array
+{
+    $datum = fn($sleutel) => isset($get[$sleutel]) && is_string($get[$sleutel]) && medewerkerGeldigeDatum(trim($get[$sleutel]))
+        ? trim($get[$sleutel]) : '';
+    $van = array_key_exists('van', $get) ? $datum('van') : $vandaag;
+    $status = in_array($get['status'] ?? '', ['actief', 'geannuleerd'], true) ? $get['status'] : 'alle';
+    $zoek = is_string($get['zoek'] ?? null) ? mb_substr(trim($get['zoek']), 0, 50) : '';
+    $pagina = medewerkerGetal(is_string($get['pagina'] ?? null) ? $get['pagina'] : '') ?? 1;
+    return ['van' => $van, 'tot' => $datum('tot'), 'status' => $status, 'zoek' => $zoek, 'pagina' => max(1, $pagina)];
+}
+
+/** Foutmeldingen bij het filter (nu alleen: 'van' mag niet na 'tot' liggen). */
+function medewerkerValideerFilter(array $filter): array
+{
+    if ($filter['van'] !== '' && $filter['tot'] !== '' && $filter['van'] > $filter['tot']) {
+        return ['tot' => 'De einddatum ligt voor de begindatum.'];
+    }
+    return [];
+}
+
+// ---------------------------------------------------------------------------
+// Database-functies (prepared statements)
+// ---------------------------------------------------------------------------
+
+/** Een reservering met alle gegevens voor het detail (klant, baan, wie maakte/annuleerde), of null als het id niet bestaat. */
+function medewerkerReserveringOphalen(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare(
+        "SELECT r.*, b.nummer AS baan_nummer, b.hekjes,
+                COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam,
+                COALESCE(r.gast_telefoon, g.telefoon) AS telefoon,
+                COALESCE(r.gast_email, g.email) AS email,
+                CONCAT(m.voornaam, ' ', m.achternaam) AS maker_naam,
+                CONCAT(a.voornaam, ' ', a.achternaam) AS annuleerder_naam
+         FROM reserveringen r
+         JOIN banen b ON b.id = r.baan_id
+         LEFT JOIN gebruikers g ON g.id = r.klant_id
+         LEFT JOIN gebruikers m ON m.id = r.gemaakt_door
+         LEFT JOIN gebruikers a ON a.id = r.geannuleerd_door
+         WHERE r.id = ?"
+    );
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * Zoekt reserveringen voor de lijst. $filter komt uit medewerkerNormaliseerFilter().
+ * Geeft ['rijen' => ..., 'totaal' => aantal gevonden, 'paginas' => aantal pagina's].
+ * De WHERE wordt opgebouwd uit vaste stukjes SQL met een ? per waarde: er komt nooit invoer in de SQL zelf.
+ */
+function medewerkerZoekReserveringen(PDO $pdo, array $filter, int $pagina = 1): array
+{
+    $waar = [];
+    $waarden = [];
+    if ($filter['van'] !== '') {
+        $waar[] = 'r.datum >= ?';
+        $waarden[] = $filter['van'];
+    }
+    if ($filter['tot'] !== '') {
+        $waar[] = 'r.datum <= ?';
+        $waarden[] = $filter['tot'];
+    }
+    if ($filter['status'] !== 'alle') {
+        $waar[] = 'r.status = ?';
+        $waarden[] = $filter['status'];
+    }
+    if ($filter['zoek'] !== '') {
+        // Zoeken op naam, e-mail en telefoonnummer (van het account of van de gast)
+        $patroon = '%' . medewerkerLikeEscape($filter['zoek']) . '%';
+        $schoon = preg_replace('/[\s().-]/', '', $filter['zoek']);   // '06 1122' vindt '0611223344'
+        $cijfers = $schoon === '' ? $patroon : '%' . medewerkerLikeEscape($schoon) . '%';
+        $waar[] = "(CONCAT(g.voornaam, ' ', g.achternaam) LIKE ? ESCAPE '|' OR r.gast_naam LIKE ? ESCAPE '|'
+                    OR g.email LIKE ? ESCAPE '|' OR r.gast_email LIKE ? ESCAPE '|'
+                    OR g.telefoon LIKE ? ESCAPE '|' OR r.gast_telefoon LIKE ? ESCAPE '|')";
+        array_push($waarden, $patroon, $patroon, $patroon, $patroon, $cijfers, $cijfers);
+    }
+    $waarSql = $waar ? 'WHERE ' . implode(' AND ', $waar) : '';
+    $van = "FROM reserveringen r JOIN banen b ON b.id = r.baan_id LEFT JOIN gebruikers g ON g.id = r.klant_id $waarSql";
+
+    $stmt = $pdo->prepare("SELECT COUNT(*) $van");
+    $stmt->execute($waarden);
+    $totaal = (int) $stmt->fetchColumn();
+    $paginas = max(1, (int) ceil($totaal / RESERVERINGEN_PER_PAGINA));
+    $pagina = min(max(1, $pagina), $paginas);
+
+    // LIMIT en OFFSET zijn hier gecaste gehele getallen (geen invoer van de gebruiker)
+    $limiet = RESERVERINGEN_PER_PAGINA;
+    $start = ($pagina - 1) * RESERVERINGEN_PER_PAGINA;
+    $stmt = $pdo->prepare(
+        "SELECT r.*, b.nummer AS baan_nummer,
+                COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam,
+                COALESCE(r.gast_telefoon, g.telefoon) AS telefoon
+         $van ORDER BY r.datum, r.start_uur, b.nummer LIMIT $limiet OFFSET $start"
+    );
+    $stmt->execute($waarden);
+    return ['rijen' => $stmt->fetchAll(), 'totaal' => $totaal, 'paginas' => $paginas, 'pagina' => $pagina];
+}
+
+/**
+ * Wijzigt een reservering. Geeft true terug, of een array met foutmeldingen (sleutel = veld).
+ * $g: datum, start_uur, uren, baan_nummer, volwassenen, kinderen, snackpakket, kinderpartij, vrijgezellenfeest,
+ *     opmerking, gast_naam, gast_email, gast_telefoon. De klant zelf (klant_id) verandert niet. Al gevalideerd.
+ *
+ * Zelfde aanpak als medewerkerMaakReservering: transactie, eerst de baanrij vergrendelen (FOR UPDATE),
+ * daarna pas de reserveringen lezen. Verschil: de reservering negeert zichzelf bij de overlapcontrole ($negeerId),
+ * anders botst 15-17 met zijn eigen oude slot 14-16.
+ */
+function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
+{
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) {
+        $pdo->beginTransaction();
+    }
+    try {
+        // 1. Vergrendel de gekozen baan
+        $stmt = $pdo->prepare('SELECT id FROM banen WHERE nummer = ? FOR UPDATE');
+        $stmt->execute([(int) $g['baan_nummer']]);
+        $baanId = $stmt->fetchColumn();
+
+        // 2. Lees de reservering (ook vergrendeld) en controleer of wijzigen nog mag
+        $stmt = $pdo->prepare('SELECT * FROM reserveringen WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        $huidig = $stmt->fetch();
+
+        $fouten = [];
+        if (!$baanId) {
+            $fouten['baan'] = 'Deze baan bestaat niet.';
+        } elseif (!$huidig) {
+            $fouten['reservering'] = 'Deze reservering bestaat niet (meer).';
+        } elseif (!medewerkerMagBewerken($huidig)) {
+            $fouten['reservering'] = 'Deze reservering is geannuleerd of al begonnen en kan niet meer worden gewijzigd.';
+        } else {
+            // 3. Overlapcontrole op de gekozen baan, de reservering zelf telt niet mee
+            $opDezeBaan = array_filter(medewerkerReserveringenVanDag($pdo, $g['datum']), fn($r) => (int) $r['baan_id'] === (int) $baanId);
+            if (!medewerkerIsBaanVrij($opDezeBaan, (int) $g['start_uur'], (int) $g['uren'], $id)) {
+                $fouten['baan'] = 'Deze baan is al bezet op dat tijdstip. Kies een andere baan of tijd.';
+            }
+        }
+        if ($fouten) {
+            if ($eigenTransactie) {
+                $pdo->rollBack();
+            }
+            return $fouten;
+        }
+
+        // 4. Opslaan. De prijs rekent de server opnieuw uit (het tijdslot kan veranderd zijn).
+        $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
+        $stmt = $pdo->prepare(
+            "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
+                 volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
+             WHERE id = ? AND status = 'actief'"
+        );
+        $stmt->execute([
+            $g['gast_naam'], $g['gast_email'], $g['gast_telefoon'], $baanId, $g['datum'], $g['start_uur'], $g['uren'],
+            $g['volwassenen'], $g['kinderen'], $g['snackpakket'],
+            empty($g['kinderpartij']) ? 0 : 1, empty($g['vrijgezellenfeest']) ? 0 : 1,
+            ($g['opmerking'] ?? '') === '' ? null : $g['opmerking'], $prijs, $id,
+        ]);
+        if ($eigenTransactie) {
+            $pdo->commit();
+        }
+        return true;
+    } catch (Throwable $fout) {
+        if ($eigenTransactie && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $fout;
+    }
+}
+
+/**
+ * Annuleert een reservering: de rij blijft bewaard, alleen de status verandert (geen DELETE).
+ * Geeft true als het gelukt is, false als de reservering niet bestaat, al geannuleerd is of al begonnen is.
+ * De baan komt vanzelf weer vrij: alle beschikbaarheidscontroles negeren reserveringen met status 'geannuleerd'.
+ */
+function medewerkerAnnuleerReservering(PDO $pdo, int $id, int $medewerkerId): bool
+{
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) {
+        $pdo->beginTransaction();
+    }
+    try {
+        // De rij vergrendelen, zodat twee medewerkers niet tegelijk annuleren
+        $stmt = $pdo->prepare('SELECT * FROM reserveringen WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        $huidig = $stmt->fetch();
+        $waarden = $huidig ? annuleerWaarden($huidig, $medewerkerId) : null;
+
+        $gelukt = false;
+        if ($waarden !== null && medewerkerMagBewerken($huidig)) {
+            // "AND status = 'actief'": een tweede annulering past er niet meer in en wijzigt geen rij
+            $stmt = $pdo->prepare(
+                "UPDATE reserveringen SET status = ?, geannuleerd_op = NOW(), geannuleerd_door = ? WHERE id = ? AND status = 'actief'"
+            );
+            $stmt->execute([$waarden['status'], $waarden['geannuleerd_door'], $id]);
+            $gelukt = $stmt->rowCount() === 1;
+        }
+        if ($eigenTransactie) {
+            $gelukt ? $pdo->commit() : $pdo->rollBack();
+        }
+        return $gelukt;
+    } catch (Throwable $fout) {
+        if ($eigenTransactie && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $fout;
+    }
 }

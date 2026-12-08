@@ -24,7 +24,7 @@ Bestanden die bij deze pagina horen:
 
 - **Datumkiezer:** knoppen Vorige dag / Vandaag / Volgende dag (`medewerkerVerschuifDatum()`) en een datumveld met Toon. Alles via GET, dus je kunt een dag als link bewaren.
 - **Samenvatting:** bezettingsgraad, actieve reserveringen, bezette en vrije baanuren, geannuleerd en openingstijden. Het aantal beschikbare baanuren is `AANTAL_BANEN * (sluituur - OPEN_UUR)` (doordeweeks 64, in het weekend 80).
-- **Rooster:** baan 1 t/m 8 onder elkaar, de uren van 14:00 tot sluiting naast elkaar. Bezet = groen (`--bezet`, `#1b6b34`) met naam en aantal personen, een link naar `reserveringen.php?id=..`. Vrij = tekst "Vrij", een link naar `reservering_nieuw.php?datum=..&baan=..&uur=..`. Is dat uur al geweest (volgens `valideerTijdslot`) dan is het geen link. Baan 7 en 8 hebben de tekst "hekjes". In het weekend staat boven 22:00 en 23:00 "Magic" (magic bowlen, `isMagicBowlen()`).
+- **Rooster:** baan 1 t/m 8 onder elkaar, de uren van 14:00 tot sluiting naast elkaar. Bezet = groen (`--bezet`, `#1b6b34`) met naam en aantal personen, een link naar `reserveringen.php?id=..`, het detail van die reservering (zie `15-uitleg-reserveringen.md`: daar kun je wijzigen en annuleren). Vrij = tekst "Vrij", een link naar `reservering_nieuw.php?datum=..&baan=..&uur=..`. Is dat uur al geweest (volgens `valideerTijdslot`) dan is het geen link. Baan 7 en 8 hebben de tekst "hekjes". In het weekend staat boven 22:00 en 23:00 "Magic" (magic bowlen, `isMagicBowlen()`).
 - **Nieuwe reservering:** een grote primaire knop (minimaal 44px hoog, op mobiel over de volle breedte).
 
 ## Keuzes en waarom
@@ -68,7 +68,7 @@ De pagina hoefde dus niet te veranderen voor de beheerder; hij gebruikt `'medewe
 
 1. Database laden, inloggen als medewerker: je landt op de bezetting van vandaag.
 2. Klik **Volgende dag** tot de dag met Anouk, Kees en Jeroen (3 dagen vooruit in de testdata). Wijs de samenvatting en het rooster aan: Jeroen is één blok van 3 uur.
-3. Klik op een naam (details) en op een "Vrij" (nieuwe reservering met baan en uur al ingevuld).
+3. Klik op een naam (details, `reserveringen.php?id=..`) en op een "Vrij" (nieuwe reservering met baan en uur al ingevuld).
 4. Klik op de knop Nieuwe reservering: het formulier opent met de gekozen datum.
 5. Typ `?datum=abc` in de URL: veilige terugval. Laat dezelfde pagina zien als klant (403).
 6. Verklein het venster naar 360px: het rooster scrolt, de pagina niet.
@@ -80,3 +80,6 @@ Datum: 2026-12-08.
 - **Groen in plaats van rood.** Gereserveerde blokken zijn nu groen (`--bezet: #1b6b34`, hover `--bezet-donker: #14532d`, in `css/medewerker.css`). Contrast met witte tekst: 6,56:1 en 9,11:1 (minimaal 4,5:1 nodig). De naam en het aantal personen blijven in het blok staan, dus kleur is niet de enige aanwijzing. Knoppen en koppen blijven in de merkkleur rood.
 - **Formulier 'Welke banen zijn vrij?' weggehaald.** Het rooster toont al welke banen vrij zijn, dus het formulier was dubbel. Er blijft een knop 'Nieuwe reservering' (met de gekozen datum). De ongebruikte code en CSS zijn opgeruimd; `medewerkerBeschikbareBanen()` en de unittests blijven bestaan (reservering_nieuw.php gebruikt die functie).
 - **Melding bij ongeldige datum weggehaald.** De pagina valt stil terug op vandaag. Meldingen bij inloggen en uitloggen blijven (die staan in gedeelde bestanden).
+
+
+Zodra een reservering is geannuleerd (`reserveringen.php`), verdwijnt hij uit het rooster: `medewerkerBouwRaster()` en `medewerkerIsBaanVrij()` laten via `medewerkerActieve()` geannuleerde reserveringen weg. Het uur toont dan weer "Vrij". De geannuleerde reservering telt ook niet mee in de bezettingsgraad, maar staat wel in het aantal geannuleerd van de samenvatting en blijft te vinden in de lijst.

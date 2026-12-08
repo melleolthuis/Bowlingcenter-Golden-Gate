@@ -54,7 +54,7 @@ De tests staan in `tests/medewerker_test.php`.
 | MW-01 t/m MW-19 | Extra: verkeerd `$negeerId`, aansluitende tijden, hekjesfilter, volle dag = 100%, grenzen 14:00, 21-22 en 22-24, magic-bowlenuren in het weekend, het raster |
 | DB-01 t/m DB-10 | Database: banen, klantnaam, dagfilter, bezetting, beschikbaarheid, hekjes, `negeerId`, SQL-injectie |
 
-UT-44 t/m UT-48 (annuleren, bewerkbaar, zoekfilter) gaan over andere functies (`annuleerWaarden`, `medewerkerMagBewerken`, `filterReserveringen`) en staan hier dus nog niet.
+UT-44 t/m UT-48 (annuleren, bewerkbaar, zoekfilter) gaan over andere functies (`annuleerWaarden`, `medewerkerMagBewerken`, `filterReserveringen`) en staan hier dus niet. Ze zijn later gebouwd en staan uitgelegd in `15-uitleg-reserveringen.md`.
 
 ## Hoe de pagina's ze later gebruiken (alleen beschrijving)
 
