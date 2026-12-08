@@ -1,4 +1,7 @@
-/* Eigen stijl van het deel "medewerker": alleen het scherm bezetting.php. */
+/* Eigen stijl van het deel "medewerker": bezetting.php en reservering_nieuw.php. */
+
+/* Kleur voor bezet/gereserveerd: groen. Wit op #1b6b34 = 6,56:1 (WCAG AA vraagt 4,5:1); hover #14532d = 9,11:1 */
+:root { --bezet: #1b6b34; --bezet-donker: #14532d; }
 
 /* ---------- Datumkiezer ---------- */
 .bezetting-datum { margin-bottom: 1rem; }
@@ -27,10 +30,10 @@
 .bezetting-hekjes::before { content: "* "; }
 .bezetting-magic { color: var(--rood-donker); }
 
-/* Bezette cel: rood met tekst; vrije cel: wit met tekst "Vrij" (kleur is niet de enige aanwijzing) */
-.bezetting-bezet { background: var(--rood); }
+/* Bezette cel: groen met tekst; vrije cel: wit met tekst "Vrij" (kleur is niet de enige aanwijzing) */
+.bezetting-bezet { background: var(--bezet); }
 .bezetting-bezet a { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: .3rem .4rem; color: var(--wit); text-decoration: none; font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; }
-.bezetting-bezet a:hover { background: var(--rood-donker); color: var(--wit); }
+.bezetting-bezet a:hover { background: var(--bezet-donker); color: var(--wit); }
 .bezetting-bezet a:focus-visible { outline-color: var(--geel); outline-offset: -3px; }
 .bezetting-bezet span { font-size: .75rem; }
 .bezetting-vrij a, .bezetting-vrij span { display: flex; align-items: center; justify-content: center; min-height: 52px; font-size: .85rem; color: var(--grijs-donker); text-decoration: none; }
@@ -38,13 +41,14 @@
 .bezetting-vrij a:hover { background: var(--geel-licht); }
 .bezetting-voorbij { background: var(--grijs); }
 
-/* ---------- Beschikbaarheid ---------- */
-.bezetting-uitkomst { margin: 1rem 0 1.5rem; }
-.bezetting-lijst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+/* ---------- Knop Nieuwe reservering ---------- */
+.bezetting-nieuw { margin: 1.5rem 0; }
+.bezetting-nieuw .knop { width: 100%; min-height: 48px; font-size: 1.05rem; }
 
 @media (min-width: 768px) {
     .bezetting-samenvatting { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 2rem; }
     .bezetting-tabel thead th { min-width: 5.5rem; }
+    .bezetting-nieuw .knop { width: auto; }
 }
 
 /* .pagina in style.css zet padding links/rechts op 0; hier houden we 1rem rand op smalle schermen */
