@@ -1,1 +1,63 @@
-/* Eigen stijl van het deel "medewerker". Laad via $extraCss = ["css/medewerker.css"]; in je pagina. Gebruik waar kan de klassen en variabelen uit style.css. */
+/* Eigen stijl van het deel "medewerker": alleen het scherm bezetting.php. */
+
+/* ---------- Datumkiezer ---------- */
+.bezetting-datum { margin-bottom: 1rem; }
+.bezetting-dag { font-size: 1.35rem; font-weight: bold; text-transform: capitalize; margin-bottom: .5rem; }
+.bezetting-knoppen { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: 1rem; }
+.bezetting-knoppen .knop { padding-left: .25rem; padding-right: .25rem; text-align: center; }
+.bezetting-datumformulier { display: flex; align-items: flex-end; gap: .75rem; max-width: 420px; }
+.bezetting-datumformulier .veld { flex: 1; }
+
+/* ---------- Samenvatting ---------- */
+.bezetting-samenvatting { margin-bottom: 1.5rem; }
+.bezetting-samenvatting .samenvatting-regel:first-child { color: var(--geel); font-size: 1.35rem; }
+
+/* ---------- Rooster ---------- */
+/* De wrapper scrolt zijwaarts; de pagina zelf wordt niet breder (.tabel-wrap staat in style.css) */
+.bezetting-wrap { border: 1px solid var(--grijs-midden); border-radius: var(--straal-klein); background: var(--wit); }
+.bezetting-tabel { border-collapse: separate; border-spacing: 0; width: 100%; }
+.bezetting-tabel th, .bezetting-tabel td { padding: 0; border-bottom: 1px solid var(--grijs-midden); border-right: 1px solid var(--grijs-midden); text-align: center; vertical-align: middle; }
+.bezetting-tabel thead th { background: var(--grijs); font-size: .8rem; padding: .4rem .25rem; min-width: 4.75rem; white-space: nowrap; }
+.bezetting-tabel tbody tr:last-child th, .bezetting-tabel tbody tr:last-child td { border-bottom: 0; }
+
+/* Eerste kolom blijft staan bij zijwaarts scrollen */
+.bezetting-baankop { position: sticky; left: 0; z-index: 1; min-width: 4.5rem; background: var(--grijs); text-align: left; padding: .25rem .5rem; font-weight: bold; box-shadow: 2px 0 0 var(--grijs-midden); }
+.bezetting-tabel thead .bezetting-baankop { z-index: 2; }
+.bezetting-hekjes, .bezetting-magic { display: block; font-size: .7rem; font-weight: bold; color: var(--grijs-donker); text-transform: none; }
+.bezetting-hekjes::before { content: "* "; }
+.bezetting-magic { color: var(--rood-donker); }
+
+/* Bezette cel: rood met tekst; vrije cel: wit met tekst "Vrij" (kleur is niet de enige aanwijzing) */
+.bezetting-bezet { background: var(--rood); }
+.bezetting-bezet a { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: .3rem .4rem; color: var(--wit); text-decoration: none; font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; }
+.bezetting-bezet a:hover { background: var(--rood-donker); color: var(--wit); }
+.bezetting-bezet a:focus-visible { outline-color: var(--geel); outline-offset: -3px; }
+.bezetting-bezet span { font-size: .75rem; }
+.bezetting-vrij a, .bezetting-vrij span { display: flex; align-items: center; justify-content: center; min-height: 52px; font-size: .85rem; color: var(--grijs-donker); text-decoration: none; }
+.bezetting-vrij a { color: var(--rood-donker); font-weight: bold; }
+.bezetting-vrij a:hover { background: var(--geel-licht); }
+.bezetting-voorbij { background: var(--grijs); }
+
+/* ---------- Beschikbaarheid ---------- */
+.bezetting-uitkomst { margin: 1rem 0 1.5rem; }
+.bezetting-lijst { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (min-width: 768px) {
+    .bezetting-samenvatting { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 2rem; }
+    .bezetting-tabel thead th { min-width: 5.5rem; }
+}
+
+/* .pagina in style.css zet padding links/rechts op 0; hier houden we 1rem rand op smalle schermen */
+.container.pagina { padding-left: 1rem; padding-right: 1rem; }
+
+/* ---------- Nieuwe reservering (reservering_nieuw.php) ---------- */
+.nieuwe-reservering { max-width: 640px; }
+.res-deel { border: 1px solid var(--grijs-midden); border-radius: var(--straal); background: var(--wit); padding: 1rem; margin: 0; min-width: 0; display: grid; gap: 1rem; }
+.res-deel legend { font-weight: bold; font-size: 1.1rem; padding: 0 .4rem; }
+.res-keuzes { display: grid; gap: .5rem; }
+.res-blok { display: grid; gap: .75rem; padding-top: .5rem; border-top: 1px solid var(--grijs-midden); }
+.res-blok h2 { font-size: 1rem; margin: 0; }
+.res-twee { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.res-samenvatting { margin-top: .5rem; }
+.res-samenvatting .samenvatting-regel strong { text-align: right; overflow-wrap: anywhere; }
+.res-magic { color: var(--geel); font-weight: bold; margin: .5rem 0 0; }

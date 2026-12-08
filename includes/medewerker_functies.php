@@ -92,6 +92,43 @@ function medewerkerVrijeBanen(array $banen, array $reserveringen, int $startUur,
     return $vrij;
 }
 
+/**
+ * Maakt van een baan een rij cellen voor het rooster, van $openUur tot $sluitUur.
+ * $rasterBaan is $raster[baan_id] uit medewerkerBouwRaster() (uur => reservering).
+ * Een lege uur wordt een cel 'vrij'. Een reservering wordt EEN cel 'bezet' met 'span' = aantal uren
+ * (de pagina gebruikt dat als colspan). Een reservering die voor opening begint of na sluiting eindigt wordt afgekapt.
+ */
+function medewerkerCellenVoorBaan(array $rasterBaan, int $openUur, int $sluitUur): array
+{
+    $cellen = [];
+    $uur = $openUur;
+    while ($uur < $sluitUur) {
+        if (isset($rasterBaan[$uur])) {
+            $r = $rasterBaan[$uur];
+            $eind = min($r['start_uur'] + $r['uren'], $sluitUur);
+            $cellen[] = ['soort' => 'bezet', 'uur' => $uur, 'span' => $eind - $uur, 'reservering' => $r];
+            $uur = $eind;
+        } else {
+            $cellen[] = ['soort' => 'vrij', 'uur' => $uur, 'span' => 1];
+            $uur++;
+        }
+    }
+    return $cellen;
+}
+
+/** Is dit een echte kalenderdatum in de vorm JJJJ-MM-DD? (2026-02-30 en 'abc' zijn niet geldig) */
+function medewerkerGeldigeDatum(string $datum): bool
+{
+    $d = DateTime::createFromFormat('!Y-m-d', $datum);
+    return $d !== false && $d->format('Y-m-d') === $datum;
+}
+
+/** De datum een aantal dagen verder (of terug met een negatief getal), bijvoorbeeld voor de knoppen vorige/volgende dag. */
+function medewerkerVerschuifDatum(string $datum, int $dagen): string
+{
+    return date('Y-m-d', strtotime($datum . ' ' . sprintf('%+d', $dagen) . ' days'));
+}
+
 // ---------------------------------------------------------------------------
 // Database-functies (prepared statements)
 // ---------------------------------------------------------------------------
@@ -129,4 +166,308 @@ function medewerkerBeschikbareBanen(PDO $pdo, string $datum, int $startUur, int 
         $alleenHekjes,
         $negeerReserveringId
     );
+}
+
+// ===========================================================================
+// Nieuwe reservering namens een klant (eis 15, reservering_nieuw.php)
+// ===========================================================================
+
+/** Wordt gegooid als de gekozen baan (of elke baan) op dat tijdslot al bezet is. */
+class BaanBezetException extends Exception
+{
+}
+
+// ---------------------------------------------------------------------------
+// Pure functies (geen database): getest in tests/medewerker_test.php
+// ---------------------------------------------------------------------------
+
+/** Een heel getal uit een tekstveld, of null als het geen getal is (bijv. 'abc' of '2.5'). */
+function medewerkerGetal(string $tekst): ?int
+{
+    return preg_match('/^-?\d{1,4}$/', trim($tekst)) ? (int) $tekst : null;
+}
+
+/**
+ * Maakt een telefoonnummer schoon: alleen cijfers, met een + vooraan als die er stond.
+ * '(020) 123 4567' wordt '0201234567' en '+31 6 12345678' wordt '+31612345678'.
+ * Geeft null als het geen geldig nummer is: alleen cijfers, spaties, +, - en haakjes
+ * (de + alleen vooraan) en 9 tot 15 cijfers.
+ */
+function medewerkerNormaliseerTelefoon(string $telefoon): ?string
+{
+    $t = trim($telefoon);
+    if (!preg_match('/^\+?[0-9 ()\-]+$/', $t)) {
+        return null;
+    }
+    $cijfers = preg_replace('/\D/', '', $t);
+    if (strlen($cijfers) < 9 || strlen($cijfers) > 15) {
+        return null;
+    }
+    return ($t[0] === '+' ? '+' : '') . $cijfers;
+}
+
+/** Naam netjes maken: spaties aan de randen weg en dubbele spaties tot een. */
+function medewerkerSchoonNaam(string $naam): string
+{
+    return trim(preg_replace('/\s+/u', ' ', $naam));
+}
+
+/** Foutmelding voor een naam (2 tot 100 tekens), of null als de naam goed is. */
+function medewerkerValideerNaam(string $naam): ?string
+{
+    $naam = medewerkerSchoonNaam($naam);
+    if ($naam === '') {
+        return 'Vul de naam van de klant in.';
+    }
+    if (mb_strlen($naam) < MIN_NAAM_LENGTE || mb_strlen($naam) > 100) {
+        return 'De naam moet tussen ' . MIN_NAAM_LENGTE . ' en 100 tekens zijn.';
+    }
+    if (preg_match('/[\x00-\x1F\x7F]/', $naam)) {
+        return 'De naam bevat tekens die niet mogen.';
+    }
+    return null;
+}
+
+/** Foutmelding voor een telefoonnummer, of null. Bij $verplicht = false mag het leeg zijn. */
+function medewerkerValideerTelefoon(string $telefoon, bool $verplicht): ?string
+{
+    if (trim($telefoon) === '') {
+        return $verplicht ? 'Vul een telefoonnummer in, zodat we de klant kunnen bereiken.' : null;
+    }
+    if (medewerkerNormaliseerTelefoon($telefoon) === null) {
+        return 'Dit is geen geldig telefoonnummer. Gebruik 9 tot 15 cijfers (spaties, +, - en haakjes mogen).';
+    }
+    return null;
+}
+
+/** Foutmelding voor een optioneel e-mailadres, of null. */
+function medewerkerValideerEmail(string $email): ?string
+{
+    $email = trim($email);
+    if ($email === '') {
+        return null;
+    }
+    if (strlen($email) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'Dit is geen geldig e-mailadres.';
+    }
+    return null;
+}
+
+/**
+ * Fouten bij de gegevens van de klant. $soort is 'account' of 'gast'.
+ * $invoer bevat de velden klant_id, klant_telefoon, gast_naam, gast_telefoon en gast_email (tekst).
+ * Zonder account (gast) zijn naam en telefoon verplicht; met account hoeft er niets ingevuld.
+ * Of het account echt bestaat controleert de pagina met de database (medewerkerKlantMetId).
+ */
+function medewerkerValideerContact(string $soort, array $invoer): array
+{
+    $fouten = [];
+    if ($soort === 'account') {
+        if (medewerkerGetal((string) ($invoer['klant_id'] ?? '')) === null || (int) $invoer['klant_id'] < 1) {
+            $fouten['klant_id'] = 'Kies een klant uit de lijst.';
+        }
+        $fout = medewerkerValideerTelefoon((string) ($invoer['klant_telefoon'] ?? ''), false);
+        if ($fout !== null) {
+            $fouten['klant_telefoon'] = $fout;
+        }
+    } elseif ($soort === 'gast') {
+        $controles = [
+            'gast_naam'      => medewerkerValideerNaam((string) ($invoer['gast_naam'] ?? '')),
+            'gast_telefoon'  => medewerkerValideerTelefoon((string) ($invoer['gast_telefoon'] ?? ''), true),
+            'gast_email'     => medewerkerValideerEmail((string) ($invoer['gast_email'] ?? '')),
+        ];
+        foreach ($controles as $veld => $fout) {
+            if ($fout !== null) {
+                $fouten[$veld] = $fout;
+            }
+        }
+    } else {
+        $fouten['soort'] = 'Kies of de klant een account heeft.';
+    }
+    return $fouten;
+}
+
+/**
+ * De klantgegevens zoals ze in de reserveringsrij komen (alleen aanroepen als medewerkerValideerContact() geen fouten gaf).
+ * Gast: klant_id leeg, naam, e-mail en telefoon in gast_*. Account: klant_id gevuld en alleen een eventueel afwijkend telefoonnummer.
+ */
+function medewerkerContactGegevens(string $soort, array $invoer): array
+{
+    if ($soort === 'account') {
+        $tel = trim((string) $invoer['klant_telefoon']);
+        return [
+            'klant_id'      => (int) $invoer['klant_id'],
+            'gast_naam'     => null,
+            'gast_email'    => null,
+            'gast_telefoon' => $tel === '' ? null : medewerkerNormaliseerTelefoon($tel),
+        ];
+    }
+    $email = trim((string) $invoer['gast_email']);
+    return [
+        'klant_id'      => null,
+        'gast_naam'     => medewerkerSchoonNaam((string) $invoer['gast_naam']),
+        'gast_email'    => $email === '' ? null : $email,
+        'gast_telefoon' => medewerkerNormaliseerTelefoon((string) $invoer['gast_telefoon']),
+    ];
+}
+
+/**
+ * Fouten bij het deel "wanneer en waar". $invoer bevat tekstvelden:
+ * datum, start_uur, uren, baan (0 of leeg = automatisch), volwassenen, kinderen, snackpakket, opmerking.
+ * Medewerkers hebben geen 24-uursgrens, maar het tijdslot mag niet in het verleden liggen ($nu is voor de test).
+ */
+function medewerkerValideerReservering(array $invoer, ?int $nu = null): array
+{
+    $fouten = [];
+    $start = medewerkerGetal((string) ($invoer['start_uur'] ?? ''));
+    $uren = medewerkerGetal((string) ($invoer['uren'] ?? ''));
+    $volw = medewerkerGetal((string) ($invoer['volwassenen'] ?? ''));
+    $kind = medewerkerGetal((string) ($invoer['kinderen'] ?? ''));
+    $datum = (string) ($invoer['datum'] ?? '');
+
+    // Tijdslot: valideerTijdslot (regels.php) kent de openingstijden en het verleden
+    if ($start === null) {
+        $fouten['starttijd'] = 'Kies een starttijd.';
+    }
+    if ($uren === null) {
+        $fouten['uren'] = 'Kies het aantal uren.';
+    }
+    if ($start !== null && $uren !== null) {
+        $fouten += valideerTijdslot($datum, $start, $uren, $nu);
+    } elseif (!medewerkerGeldigeDatum($datum)) {
+        $fouten['datum'] = 'Kies een geldige datum.';
+    }
+
+    // Gasten: valideerGasten (regels.php) kent de maxima (8, 6+4)
+    if ($volw === null) {
+        $fouten['volwassenen'] = 'Vul het aantal volwassenen in (een heel getal).';
+    }
+    if ($kind === null) {
+        $fouten['kinderen'] = 'Vul het aantal kinderen in (0 als er geen zijn).';
+    }
+    if ($volw !== null && $kind !== null) {
+        $fouten += valideerGasten($volw, $kind);
+    }
+
+    if (!array_key_exists((string) ($invoer['snackpakket'] ?? ''), SNACKPAKKETTEN)) {
+        $fouten['snackpakket'] = 'Kies een snackpakket uit de lijst.';
+    }
+    $baan = trim((string) ($invoer['baan'] ?? ''));
+    if ($baan !== '' && (medewerkerGetal($baan) === null || (int) $baan < 0 || (int) $baan > AANTAL_BANEN)) {
+        $fouten['baan'] = 'Deze baan bestaat niet.';
+    }
+    if (mb_strlen((string) ($invoer['opmerking'] ?? '')) > 500) {
+        $fouten['opmerking'] = 'De opmerking mag maximaal 500 tekens zijn.';
+    }
+    return $fouten;
+}
+
+/** De tekst van de bevestigingsmail. $r: datum, start_uur, uren, baan_nummer, volwassenen, kinderen, snackpakket, prijs. */
+function medewerkerBevestigingsTekst(string $naam, array $r): string
+{
+    $tot = $r['start_uur'] + $r['uren'];
+    return "Beste $naam,\n\n"
+        . "Je reservering bij " . SITE_NAAM . " is gemaakt.\n\n"
+        . 'Datum: ' . dagNaam($r['datum']) . ' ' . formatDatum($r['datum']) . "\n"
+        . 'Tijd: ' . formatTijd($r['start_uur']) . ' tot ' . formatTijd($tot) . "\n"
+        . 'Baan: ' . $r['baan_nummer'] . "\n"
+        . 'Gasten: ' . $r['volwassenen'] . ' volwassenen, ' . $r['kinderen'] . " kinderen\n"
+        . 'Snackpakket: ' . SNACKPAKKETTEN[$r['snackpakket']] . "\n"
+        . 'Totaalprijs: ' . formatEuro($r['prijs']) . "\n\n"
+        . "Tot ziens!\n" . SITE_NAAM;
+}
+
+// ---------------------------------------------------------------------------
+// Database-functies (prepared statements)
+// ---------------------------------------------------------------------------
+
+/** Alle klanten met een account (rol klant), alfabetisch, voor de keuzelijst. */
+function medewerkerAlleKlanten(PDO $pdo): array
+{
+    return $pdo->query("SELECT id, voornaam, achternaam, email, telefoon FROM gebruikers WHERE rol = 'klant' ORDER BY achternaam, voornaam")->fetchAll();
+}
+
+/** Een klant met account (rol klant) op id, of null. */
+function medewerkerKlantMetId(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare("SELECT id, voornaam, achternaam, email, telefoon FROM gebruikers WHERE id = ? AND rol = 'klant'");
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+/**
+ * Maakt de reservering aan en geeft het nieuwe id terug. Gooit BaanBezetException als er geen vrije baan is.
+ *
+ * $g: klant_id, gast_naam, gast_email, gast_telefoon, baan_nummer (0 = automatisch), alleen_hekjes (bool),
+ *     datum, start_uur, uren, volwassenen, kinderen, snackpakket, kinderpartij, vrijgezellenfeest, opmerking, gemaakt_door.
+ * De gegevens moeten al gevalideerd zijn. Welke baan het werd en de prijs lees je daarna met medewerkerReserveringMetId().
+ *
+ * Waarom een transactie met FOR UPDATE? Twee medewerkers kunnen tegelijk dezelfde baan boeken. Zonder slot
+ * lezen allebei "vrij" en schrijven allebei een reservering. Met FOR UPDATE wacht de tweede tot de eerste klaar is,
+ * leest dan pas de reserveringen (nu inclusief de nieuwe) en ziet dus het conflict.
+ */
+function medewerkerMaakReservering(PDO $pdo, array $g): int
+{
+    // In de unittests draait alles al in een transactie: dan beginnen en eindigen we er geen eigen.
+    $eigenTransactie = !$pdo->inTransaction();
+    if ($eigenTransactie) {
+        $pdo->beginTransaction();
+    }
+    try {
+        // 1. Vergrendel de baanrij(en). Bij 'automatisch' alle banen, anders alleen de gekozen baan.
+        if ((int) $g['baan_nummer'] > 0) {
+            $stmt = $pdo->prepare('SELECT id, nummer, hekjes FROM banen WHERE nummer = ? FOR UPDATE');
+            $stmt->execute([(int) $g['baan_nummer']]);
+        } else {
+            $stmt = $pdo->query('SELECT id, nummer, hekjes FROM banen ORDER BY nummer FOR UPDATE');
+        }
+        $banen = $stmt->fetchAll();
+
+        // 2. Pas NA het slot de reserveringen van die dag lezen (anders kan er al iets veranderd zijn)
+        $reserveringen = medewerkerReserveringenVanDag($pdo, $g['datum']);
+
+        // 3. Welke baan wordt het? Bij automatisch: eerst hekjesbanen als er kinderen zijn, anders de laagste nummer.
+        $vrij = medewerkerVrijeBanen($banen, $reserveringen, (int) $g['start_uur'], (int) $g['uren'], !empty($g['alleen_hekjes']));
+        if ($vrij && (int) $g['kinderen'] > 0 && (int) $g['baan_nummer'] === 0) {
+            $metHekjes = array_values(array_filter($vrij, fn($b) => $b['hekjes']));
+            $vrij = $metHekjes ?: $vrij;
+        }
+        if (!$vrij) {
+            throw new BaanBezetException('Deze baan is al bezet op dat tijdstip.');
+        }
+        $baan = $vrij[0];
+
+        // 4. Opslaan. De prijs rekent de server zelf uit, nooit uit het formulier.
+        $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
+        $stmt = $pdo->prepare(
+            "INSERT INTO reserveringen (klant_id, gast_naam, gast_email, gast_telefoon, baan_id, datum, start_uur, uren,
+                 volwassenen, kinderen, snackpakket, kinderpartij, vrijgezellenfeest, opmerking, prijs, status, gemaakt_door)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'actief', ?)"
+        );
+        $stmt->execute([
+            $g['klant_id'], $g['gast_naam'], $g['gast_email'], $g['gast_telefoon'], $baan['id'], $g['datum'],
+            $g['start_uur'], $g['uren'], $g['volwassenen'], $g['kinderen'], $g['snackpakket'],
+            empty($g['kinderpartij']) ? 0 : 1, empty($g['vrijgezellenfeest']) ? 0 : 1,
+            ($g['opmerking'] ?? '') === '' ? null : $g['opmerking'], $prijs, $g['gemaakt_door'],
+        ]);
+        $id = (int) $pdo->lastInsertId();
+
+        if ($eigenTransactie) {
+            $pdo->commit();
+        }
+        return $id;
+    } catch (Throwable $fout) {
+        if ($eigenTransactie && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $fout;
+    }
+}
+
+/** Een reservering met baannummer en prijs op id (voor de bevestiging), of null. */
+function medewerkerReserveringMetId(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare('SELECT r.*, b.nummer AS baan_nummer FROM reserveringen r JOIN banen b ON b.id = r.baan_id WHERE r.id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
 }
