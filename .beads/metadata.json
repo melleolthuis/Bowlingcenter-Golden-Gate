@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "bowlingcenter",
+  "project_id": "6fd7ac42-0402-4665-9d5b-b4ed8ce10a56"
+}
