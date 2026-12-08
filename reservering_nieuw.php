@@ -4,18 +4,14 @@
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'medewerker');
 require_once __DIR__ . '/includes/medewerker_functies.php';
+require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';   // gedeelde velden (ook voor wijzigen)
 $paginaTitel = 'Nieuwe reservering';
 $extraCss = ['css/medewerker.css'];
+$extraJs = ['js/medewerker_reservering.js'];   // toont alleen het deel van de gekozen soort klant
 
 $banen = medewerkerAlleBanen($pdo);
 $klanten = medewerkerAlleKlanten($pdo);
 $vandaag = date('Y-m-d');
-
-/** Is dit de gekozen waarde? Geeft het attribuut voor een select of radio. */
-function gekozen($waarde, $keuze, string $attribuut = ' selected'): string
-{
-    return (string) $waarde === (string) $keuze ? $attribuut : '';
-}
 
 // --- 1. Beginwaarden: uit de link van bezetting.php (?datum=&baan=&uur=&uren=) of standaard ---
 $w = [
@@ -120,9 +116,8 @@ if (isPost()) {
                     // bewust niets loggen: de mail bevat persoonsgegevens
                 }
             }
-            // Geen succesmelding: de nieuwe reservering is direct zichtbaar in het rooster
-            // reserveringen.php (detailpagina) is nog niet af, daarom terug naar de bezetting van die dag
-            stuurDoor('bezetting.php?datum=' . urlencode($r['datum']));
+            // Geen succesmelding: je ziet direct het detail van de nieuwe reservering
+            stuurDoor('reserveringen.php?id=' . $nieuwId);
         }
     }
 }
@@ -150,7 +145,8 @@ require __DIR__ . '/includes/header.php';
             </div>
             <?= veldFout($fouten, 'soort') ?>
 
-            <div class="res-blok">
+            <!-- Alleen het blok van de gekozen soort klant is zichtbaar (de JS wisselt dat bij het kiezen) -->
+            <div class="res-blok" data-soort="gast"<?= $w['soort'] === 'gast' ? '' : ' hidden' ?>>
                 <h2>Zonder account</h2>
 <?php
 toonVeld('gast_naam', 'Naam van de klant', 'text', $w['gast_naam'], $fouten, 'maxlength="100" autocomplete="off"');
@@ -160,7 +156,7 @@ toonVeld('gast_email', 'E-mailadres (niet verplicht, voor de bevestiging)', 'ema
                 <p class="hulp">Naam en telefoonnummer zijn verplicht bij een klant zonder account.</p>
             </div>
 
-            <div class="res-blok">
+            <div class="res-blok" data-soort="account"<?= $w['soort'] === 'account' ? '' : ' hidden' ?>>
                 <h2>Met account</h2>
                 <div class="veld<?= isset($fouten['klant_id']) ? ' veld-met-fout' : '' ?>">
                     <label for="klant_id">Klant</label>
@@ -180,65 +176,7 @@ toonVeld('gast_email', 'E-mailadres (niet verplicht, voor de bevestiging)', 'ema
         <!-- Deel 2: wanneer en waar -->
         <fieldset class="res-deel">
             <legend>2. Wanneer en waar?</legend>
-<?php toonVeld('datum', 'Datum', 'date', $w['datum'], $fouten); ?>
-            <div class="res-twee">
-                <div class="veld<?= isset($fouten['starttijd']) ? ' veld-met-fout' : '' ?>">
-                    <label for="start_uur">Starttijd</label>
-                    <select id="start_uur" name="start_uur">
-<?php for ($uur = OPEN_UUR; $uur < SLUIT_WEEKEND; $uur++): ?>
-                        <option value="<?= e($uur) ?>"<?= gekozen($w['start_uur'], $uur) ?>><?= e(formatTijd($uur)) ?></option>
-<?php endfor; ?>
-                    </select>
-                    <?= veldFout($fouten, 'starttijd') ?>
-                </div>
-                <div class="veld<?= isset($fouten['uren']) ? ' veld-met-fout' : '' ?>">
-                    <label for="uren">Aantal uren</label>
-                    <select id="uren" name="uren">
-<?php for ($u = MIN_UREN; $u <= MAX_UREN; $u++): ?>
-                        <option value="<?= e($u) ?>"<?= gekozen($w['uren'], $u) ?>><?= e($u) ?> uur</option>
-<?php endfor; ?>
-                    </select>
-                    <?= veldFout($fouten, 'uren') ?>
-                </div>
-            </div>
-            <div class="veld<?= isset($fouten['baan']) ? ' veld-met-fout' : '' ?>">
-                <label for="baan">Baan</label>
-                <select id="baan" name="baan">
-                    <option value="0"<?= gekozen($w['baan'], '0') ?>>Automatisch een vrije baan</option>
-<?php foreach ($banen as $b): ?>
-                    <option value="<?= e($b['nummer']) ?>"<?= gekozen($w['baan'], $b['nummer']) ?>>Baan <?= e($b['nummer']) ?><?= $b['hekjes'] ? ' (met hekjes)' : '' ?></option>
-<?php endforeach; ?>
-                </select>
-                <?= veldFout($fouten, 'baan') ?>
-            </div>
-            <label class="vink"><input type="checkbox" name="alleen_hekjes" value="1"<?= gekozen($w['alleen_hekjes'], '1', ' checked') ?>> <span>Alleen een baan met hekjes (voor kinderen)</span></label>
-
-            <div class="res-twee">
-<?php
-toonVeld('volwassenen', 'Volwassenen', 'number', $w['volwassenen'], $fouten, 'min="0" max="20" inputmode="numeric"');
-toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max="20" inputmode="numeric"');
-?>
-            </div>
-            <p class="hulp">Maximaal 8 volwassenen per baan. Met kinderen: maximaal 6 volwassenen en 4 kinderen.</p>
-
-            <div class="veld<?= isset($fouten['snackpakket']) ? ' veld-met-fout' : '' ?>">
-                <span class="label">Snackpakket</span>
-                <div class="res-keuzes">
-<?php foreach (SNACKPAKKETTEN as $sleutel => $naam): ?>
-                    <label class="keuzekaart"><input type="radio" name="snackpakket" value="<?= e($sleutel) ?>"<?= gekozen($w['snackpakket'], $sleutel, ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><span><?= e($naam) ?></span></span></label>
-<?php endforeach; ?>
-                </div>
-                <?= veldFout($fouten, 'snackpakket') ?>
-            </div>
-            <label class="vink"><input type="checkbox" name="kinderpartij" value="1"<?= gekozen($w['kinderpartij'], '1', ' checked') ?>> <span>Kinderpartij</span></label>
-            <label class="vink"><input type="checkbox" name="vrijgezellenfeest" value="1"<?= gekozen($w['vrijgezellenfeest'], '1', ' checked') ?>> <span>Vrijgezellenfeest</span></label>
-
-            <div class="veld<?= isset($fouten['opmerking']) ? ' veld-met-fout' : '' ?>">
-                <label for="opmerking">Opmerking (niet verplicht, maximaal 500 tekens)</label>
-                <textarea id="opmerking" name="opmerking" maxlength="500" rows="3"><?= e($w['opmerking']) ?></textarea>
-                <?= veldFout($fouten, 'opmerking') ?>
-            </div>
+<?php toonReserveringVelden($w, $fouten, $banen, true); ?>
         </fieldset>
 
         <!-- Deel 3: controleren en bevestigen -->
