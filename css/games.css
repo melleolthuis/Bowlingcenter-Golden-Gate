@@ -13,3 +13,11 @@
 .games-spelers li:last-child { border-bottom: 0; }
 .games-spelers form { margin: 0; }
 .games-speler-naam { font-weight: bold; overflow-wrap: anywhere; }
+
+/* Eis 8: scoretabel */
+.games-scores { margin-top: 2rem; }
+.games-scoretabel th, .games-scoretabel td { vertical-align: middle; }
+.games-scoretabel th[scope="row"] { font-weight: bold; text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.games-scoretabel input.games-score-invoer { width: 4.5rem; min-height: 44px; text-align: right; }
+.games-scoretabel input.games-score-fout { border-color: var(--rood); border-width: 2px; background: #fde8eb; }
+.games-scores-knop { margin-top: 1rem; }

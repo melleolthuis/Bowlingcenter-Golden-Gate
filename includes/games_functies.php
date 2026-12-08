@@ -103,3 +103,102 @@ function gamesVerwijderSpeler(PDO $pdo, int $reserveringId, int $spelerId): bool
     $stmt->execute([$spelerId, $reserveringId]);
     return $stmt->rowCount() > 0;
 }
+
+// --- Eis 8: scores -------------------------------------------------------------
+
+/** Alle games van een reservering, op volgnummer. */
+function gamesGames(PDO $pdo, int $reserveringId): array
+{
+    $stmt = $pdo->prepare('SELECT id, volgnummer FROM games WHERE reservering_id = ? ORDER BY volgnummer');
+    $stmt->execute([$reserveringId]);
+    return $stmt->fetchAll();
+}
+
+/** Alle scores van een reservering als [game_id][speler_id] => punten. */
+function gamesScores(PDO $pdo, int $reserveringId): array
+{
+    $stmt = $pdo->prepare('SELECT sc.game_id, sc.speler_id, sc.punten
+                           FROM scores sc JOIN games ga ON ga.id = sc.game_id
+                           WHERE ga.reservering_id = ?');
+    $stmt->execute([$reserveringId]);
+    $scores = [];
+    foreach ($stmt->fetchAll() as $rij) {
+        $scores[(int) $rij['game_id']][(int) $rij['speler_id']] = (int) $rij['punten'];
+    }
+    return $scores;
+}
+
+/**
+ * Controleert het scoreformulier (zonder database, getest in tests/games_test.php).
+ * $invoer komt uit $_POST['score'] als [game_id][speler_id] => tekst. Alleen ids uit $gameIds en
+ * $spelerIds tellen mee, zodat niemand scores bij een andere reservering kan zetten.
+ * Een leeg veld betekent: geen score (een bestaande score wordt dan gewist).
+ * Geeft ['scores' => [game_id][speler_id] => int|null, 'invoer' => tekst per veld, 'fouten' => [game_id][speler_id] => true].
+ */
+function gamesVerwerkScoreInvoer(mixed $invoer, array $gameIds, array $spelerIds): array
+{
+    $uitkomst = ['scores' => [], 'invoer' => [], 'fouten' => []];
+    $invoer = is_array($invoer) ? $invoer : [];
+    foreach ($gameIds as $gameId) {
+        foreach ($spelerIds as $spelerId) {
+            $waarde = $invoer[$gameId][$spelerId] ?? '';
+            $tekst = is_string($waarde) ? trim($waarde) : '';
+            $uitkomst['invoer'][$gameId][$spelerId] = $tekst;
+            if ($tekst === '') {
+                $uitkomst['scores'][$gameId][$spelerId] = null;
+                continue;
+            }
+            $punten = valideerScore($tekst);
+            if ($punten === null) {
+                $uitkomst['fouten'][$gameId][$spelerId] = true;
+            } else {
+                $uitkomst['scores'][$gameId][$spelerId] = $punten;
+            }
+        }
+    }
+    return $uitkomst;
+}
+
+/** Slaat de scores op in één transactie: invoeren, wijzigen of (bij null) wissen. */
+function gamesSlaScoresOp(PDO $pdo, array $scores): void
+{
+    $opslaan = $pdo->prepare('INSERT INTO scores (game_id, speler_id, punten) VALUES (?, ?, ?)
+                              ON DUPLICATE KEY UPDATE punten = VALUES(punten)');
+    $wissen = $pdo->prepare('DELETE FROM scores WHERE game_id = ? AND speler_id = ?');
+    $pdo->beginTransaction();
+    try {
+        foreach ($scores as $gameId => $perSpeler) {
+            foreach ($perSpeler as $spelerId => $punten) {
+                if ($punten === null) {
+                    $wissen->execute([$gameId, $spelerId]);
+                } else {
+                    $opslaan->execute([$gameId, $spelerId, $punten]);
+                }
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $fout) {
+        $pdo->rollBack();
+        throw $fout;
+    }
+}
+
+/** Totaal, aantal gespeelde games en beste score per speler: [speler_id] => ['totaal', 'aantal', 'beste']. */
+function gamesSpelerStatistiek(array $scores, array $spelerIds): array
+{
+    $statistiek = [];
+    foreach ($spelerIds as $spelerId) {
+        $punten = [];
+        foreach ($scores as $perSpeler) {
+            if (isset($perSpeler[$spelerId])) {
+                $punten[] = $perSpeler[$spelerId];
+            }
+        }
+        $statistiek[$spelerId] = [
+            'totaal' => array_sum($punten),
+            'aantal' => count($punten),
+            'beste'  => $punten === [] ? null : max($punten),
+        ];
+    }
+    return $statistiek;
+}
