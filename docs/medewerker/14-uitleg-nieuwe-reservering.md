@@ -14,9 +14,9 @@ Eis 15: *"Als medewerker wil ik reserveringen kunnen aanmaken, zodat ik klanten 
 1. **Toegang.** `beveiligPagina($pdo, 'medewerker')`: niet ingelogd gaat naar inloggen, een klant krijgt 403, medewerker en beheerder mogen.
 2. **Beginwaarden.** `bezetting.php` linkt met `?datum=&baan=&uur=&uren=`. De pagina leest die met `getWaarde()` en vult het formulier voor. Rommel in de URL valt terug op een standaardwaarde.
 3. **Formulier in drie delen:** (1) Wie, (2) Wanneer en waar, (3) Controleren. Er zijn twee knoppen met `name="actie"`: *Controleren en prijs tonen* en *Bevestigen en opslaan*.
-4. **Controleren (POST).** Eerst `controleerCsrf()`. Dan controleert de server alles: `medewerkerValideerContact()` en `medewerkerValideerReservering()` (die gebruikt `valideerTijdslot()` en `valideerGasten()` uit `regels.php`). Bij fouten staat de melding bij het veld en blijft alles ingevuld. Zonder fouten verschijnt de donkere samenvatting met tarief per uur, totaalprijs (`berekenPrijs()`), de melding magic bowlen en de knop Bevestigen. Er is bewust geen JavaScript: de prijs komt van de server, dus altijd gelijk aan wat wordt opgeslagen.
+4. **Controleren (POST).** Eerst `controleerCsrf()`. Dan controleert de server alles: `medewerkerValideerContact()` en `medewerkerValideerReservering()` (die gebruikt `valideerTijdslot()` en `valideerGasten()` uit `regels.php`). Bij fouten staat de foutmelding bij het veld en blijft alles ingevuld. Zonder fouten verschijnt de donkere samenvatting met tarief per uur, totaalprijs (`berekenPrijs()`), de melding magic bowlen en de knop Bevestigen. Er is bewust geen JavaScript: de prijs komt van de server, dus altijd gelijk aan wat wordt opgeslagen.
 5. **Opslaan (POST).** Alles wordt opnieuw gecontroleerd (de knop kan met een nagemaakt formulier worden omzeild). Dan `medewerkerMaakReservering()`.
-6. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), een succesmelding en een redirect (Post/Redirect/Get) naar `bezetting.php?datum=...`. Er wordt niet naar `reserveringen.php?id=` gestuurd omdat die pagina nog een stub is; zodra die klaar is kan dat in een regel worden aangepast.
+6. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), een redirect (Post/Redirect/Get) naar `bezetting.php?datum=...`, zonder succesmelding: de nieuwe reservering staat meteen in het rooster. Er wordt niet naar `reserveringen.php?id=` gestuurd omdat die pagina nog een stub is; zodra die klaar is kan dat in een regel worden aangepast.
 
 Een medewerker heeft geen 24-uursgrens (die geldt alleen voor klanten, `klantMagWijzigen`), maar een tijdslot in het verleden wordt geweigerd door `valideerTijdslot()`. Kinderen op een baan zonder hekjes geeft alleen een waarschuwing.
 
@@ -53,3 +53,11 @@ TC-24 (klant met account), TC-25 (zonder account, naam en telefoon), TC-26 en TC
 2. Kies "zonder account", vul naam en telefoon in (probeer ook `abc`) en klik Controleren: let op de prijs per uur (28,00 en 33,50 over 18:00 in het weekend).
 3. Bevestig; de reservering staat in het rooster. Boek hetzelfde slot nog eens: "Deze baan is al bezet". Boek 16-18 na 14-16: dat mag.
 4. Laat in de database (`reserveringen`) `gast_naam`, `gast_telefoon` en `gemaakt_door` zien, en de mail in `uitgaande_mail`.
+
+## Wijzigingen na feedback
+
+Datum: 2026-12-08.
+
+- **Geen succesmelding meer na opslaan.** De gebruiker wil minder meldingen; na het opslaan zie je de reservering direct als groen blok in het rooster. Alleen de aanroep van `zetMelding()` is verwijderd, de redirect naar `bezetting.php?datum=..` is gelijk gebleven.
+- **Foutmeldingen blijven.** Meldingen die de gebruiker nodig heeft om verder te komen blijven bij het veld staan (bijvoorbeeld 'Deze baan is al bezet', naam ontbreekt, ongeldig telefoonnummer, ongeldig tijdslot), net als de waarschuwing over kinderen op een baan zonder hekjes en de korte foutregel bovenaan het formulier.
+- De knop 'Nieuwe reservering' op `bezetting.php` linkt naar deze pagina met `?datum=` en vult de datum voor.

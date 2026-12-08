@@ -14,18 +14,18 @@ Bestanden die bij deze pagina horen:
 ## Hoe de pagina in stappen werkt
 
 1. **Toegang.** `beveiligPagina($pdo, 'medewerker')` controleert of je bent ingelogd en de juiste rol hebt (zie hieronder).
-2. **Datum uit de URL.** `getWaarde('datum')` leest `?datum=2026-12-14`. Is die leeg dan geldt vandaag. Is die ongeldig (`abc`, `2026-02-30`) dan geldt ook vandaag, met een melding. De controle doet `medewerkerGeldigeDatum()`: `DateTime::createFromFormat` en dan kijken of de datum er hetzelfde uitkomt (dan is het een echte kalenderdatum).
+2. **Datum uit de URL.** `getWaarde('datum')` leest `?datum=2026-12-14`. Is die leeg dan geldt vandaag. Is die ongeldig (`abc`, `2026-02-30`) dan geldt ook vandaag, zonder melding. De controle doet `medewerkerGeldigeDatum()`: `DateTime::createFromFormat` en dan kijken of de datum er hetzelfde uitkomt (dan is het een echte kalenderdatum).
 3. **Gegevens ophalen.** `medewerkerAlleBanen()` (de 8 banen) en `medewerkerReserveringenVanDag()` (alle reserveringen van die dag, met klantnaam van account of gast). Dit zijn prepared statements.
 4. **Rekenen.** `medewerkerBouwRaster()` maakt van de lijst een opzoektabel `[baan][uur]`. `medewerkerBezettingsgraad()` en `medewerkerBezetteBaanuren()` geven het percentage en de bezette baanuren. Geannuleerde reserveringen tellen nergens mee (`medewerkerActieve()`); ze worden alleen apart geteld voor de samenvatting.
 5. **HTML.** De pagina loopt per baan door `medewerkerCellenVoorBaan()`. Die geeft een rij cellen: `vrij` (1 uur) of `bezet` (met `span` = aantal uren). Elke cel wordt een `<td>`; bij bezet is `span` de `colspan`.
-6. **Beschikbaarheid.** Het formulier "Welke banen zijn vrij?" gebruikt GET (`zoek=1&uur=..&uren=..&hekjes=1`). Eerst `valideerTijdslot()`, daarna pas `medewerkerBeschikbareBanen()`.
+6. **Nieuwe reservering.** Onderaan staat alleen een knop naar `reservering_nieuw.php?datum=<gekozen datum>`.
 
 ## Onderdelen van de pagina
 
 - **Datumkiezer:** knoppen Vorige dag / Vandaag / Volgende dag (`medewerkerVerschuifDatum()`) en een datumveld met Toon. Alles via GET, dus je kunt een dag als link bewaren.
 - **Samenvatting:** bezettingsgraad, actieve reserveringen, bezette en vrije baanuren, geannuleerd en openingstijden. Het aantal beschikbare baanuren is `AANTAL_BANEN * (sluituur - OPEN_UUR)` (doordeweeks 64, in het weekend 80).
-- **Rooster:** baan 1 t/m 8 onder elkaar, de uren van 14:00 tot sluiting naast elkaar. Bezet = rood met naam en aantal personen, een link naar `reserveringen.php?id=..`. Vrij = tekst "Vrij", een link naar `reservering_nieuw.php?datum=..&baan=..&uur=..`. Is dat uur al geweest (volgens `valideerTijdslot`) dan is het geen link. Baan 7 en 8 hebben de tekst "hekjes". In het weekend staat boven 22:00 en 23:00 "Magic" (magic bowlen, `isMagicBowlen()`).
-- **Welke banen zijn vrij?** Starttijd, aantal uren (1 tot 4) en een vinkje voor alleen hekjes. Het resultaat is een lijst met een knop per vrije baan.
+- **Rooster:** baan 1 t/m 8 onder elkaar, de uren van 14:00 tot sluiting naast elkaar. Bezet = groen (`--bezet`, `#1b6b34`) met naam en aantal personen, een link naar `reserveringen.php?id=..`. Vrij = tekst "Vrij", een link naar `reservering_nieuw.php?datum=..&baan=..&uur=..`. Is dat uur al geweest (volgens `valideerTijdslot`) dan is het geen link. Baan 7 en 8 hebben de tekst "hekjes". In het weekend staat boven 22:00 en 23:00 "Magic" (magic bowlen, `isMagicBowlen()`).
+- **Nieuwe reservering:** een grote primaire knop (minimaal 44px hoog, op mobiel over de volle breedte).
 
 ## Keuzes en waarom
 
@@ -33,7 +33,7 @@ Bestanden die bij deze pagina horen:
 - **Kleur is niet het enige.** Bezet heeft de naam, vrij heeft het woord "Vrij", hekjes en magic hebben tekst.
 - **Mobiel.** De tabel staat in `.tabel-wrap` met `position: relative` en `overflow-x: auto`: het rooster scrolt in zijn eigen kader en de pagina wordt niet breder. De eerste kolom (baan) is `sticky`. Cellen zijn minimaal 52px hoog (aanraakvlak 44px of meer).
 - **Geen inline style of script** (CSP): alles staat in `css/medewerker.css`, met de variabelen uit `style.css`. De pagina heeft geen JavaScript nodig.
-- **Zoeken in het verleden** geeft de melding van `valideerTijdslot()` ("De datum ligt in het verleden"). Beschikbaarheid in het verleden is niet nuttig, en zo gebruiken we dezelfde regels als bij het boeken.
+- **Groen met voldoende contrast.** Witte tekst op `#1b6b34` heeft contrast 6,56:1 (WCAG AA vraagt 4,5:1); bij hover `#14532d` is dat 9,11:1. Dit staat als CSS-variabele in `css/medewerker.css`.
 
 ## Rechtencontrole
 
@@ -50,7 +50,7 @@ De pagina hoefde dus niet te veranderen voor de beheerder; hij gebruikt `'medewe
 - **A03 Injectie, XSS:** alle uitvoer gaat door `e()`, ook de datum uit de URL en klantnamen (een gast kan elke naam invoeren). Een datum als `"><script>` is ongeldig en valt terug op vandaag; het veld toont dan de veilige datum van vandaag.
 - **A03 Injectie, SQL:** alleen prepared statements in `medewerker_functies.php`; de pagina bevat zelf geen SQL. De datum wordt bovendien eerst gecontroleerd.
 - **Invoer valideren:** uur en aantal uren gaan door `valideerTijdslot()`; geen foutdetails voor de gebruiker.
-- Het formulier is een GET-zoekopdracht die niets wijzigt, daarom geen CSRF-token nodig.
+- De datumkiezer is een GET-formulier dat niets wijzigt, daarom geen CSRF-token nodig.
 
 ## Testen
 
@@ -60,7 +60,7 @@ De pagina hoefde dus niet te veranderen voor de beheerder; hij gebruikt `'medewe
   - TC-12: dag van vandaag, 8 banen, hekjes bij 7 en 8; TC-13: doordeweeks tot 21:00, weekend tot 23:00 met Magic.
   - TC-14 en TC-15: Jeroen Mulder op baan 4 van 16:00 tot 19:00, om 17:00 zijn 7 van 8 banen vrij; geannuleerde reservering van Sanne staat niet in het rooster.
   - TC-16: percentage controleren (bezette baanuren / 64 of 80).
-  - TC-17: `?datum=abc` en `?datum=2026-02-30` geven vandaag met melding.
+  - TC-17: `?datum=abc` en `?datum=2026-02-30` geven vandaag, zonder melding.
   - TC-44: SQL- en scriptpogingen in de URL geven niets extra's.
   - TC-48: 360px breed zonder horizontaal scrollen van de pagina.
 
@@ -69,6 +69,14 @@ De pagina hoefde dus niet te veranderen voor de beheerder; hij gebruikt `'medewe
 1. Database laden, inloggen als medewerker: je landt op de bezetting van vandaag.
 2. Klik **Volgende dag** tot de dag met Anouk, Kees en Jeroen (3 dagen vooruit in de testdata). Wijs de samenvatting en het rooster aan: Jeroen is één blok van 3 uur.
 3. Klik op een naam (details) en op een "Vrij" (nieuwe reservering met baan en uur al ingevuld).
-4. Zoek om 17:00 naar vrije banen, daarna met het vinkje voor hekjes.
+4. Klik op de knop Nieuwe reservering: het formulier opent met de gekozen datum.
 5. Typ `?datum=abc` in de URL: veilige terugval. Laat dezelfde pagina zien als klant (403).
 6. Verklein het venster naar 360px: het rooster scrolt, de pagina niet.
+
+## Wijzigingen na feedback
+
+Datum: 2026-12-08.
+
+- **Groen in plaats van rood.** Gereserveerde blokken zijn nu groen (`--bezet: #1b6b34`, hover `--bezet-donker: #14532d`, in `css/medewerker.css`). Contrast met witte tekst: 6,56:1 en 9,11:1 (minimaal 4,5:1 nodig). De naam en het aantal personen blijven in het blok staan, dus kleur is niet de enige aanwijzing. Knoppen en koppen blijven in de merkkleur rood.
+- **Formulier 'Welke banen zijn vrij?' weggehaald.** Het rooster toont al welke banen vrij zijn, dus het formulier was dubbel. Er blijft een knop 'Nieuwe reservering' (met de gekozen datum). De ongebruikte code en CSS zijn opgeruimd; `medewerkerBeschikbareBanen()` en de unittests blijven bestaan (reservering_nieuw.php gebruikt die functie).
+- **Melding bij ongeldige datum weggehaald.** De pagina valt stil terug op vandaag. Meldingen bij inloggen en uitloggen blijven (die staan in gedeelde bestanden).
