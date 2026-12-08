@@ -113,7 +113,7 @@ Resultaat: Geslaagd / Mislukt / Niet uitvoerbaar (reden in Bevinding) / Nog niet
 | TC-12 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
 | TC-13 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
 | TC-14 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
-| TC-15 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
+| TC-15 | F-14 | functioneel | Vervallen (wijziging 2026-12-08: formulier weggehaald) | ... | ... | ... |
 | TC-16 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
 | TC-17 | F-14 | negatief | Nog niet uitgevoerd | ... | ... | ... |
 | TC-18 | F-14 | functioneel | Nog niet uitgevoerd | ... | ... | ... |
