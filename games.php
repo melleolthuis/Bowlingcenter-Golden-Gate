@@ -26,6 +26,12 @@ if ($reservering !== null) {
     $terugUrl = 'games.php?reservering=' . (int) $reservering['id'];
     $magWijzigen = $reservering['status'] === 'actief';
     $spelers = gamesSpelers($pdo, (int) $reservering['id']);
+    $games = gamesGames($pdo, (int) $reservering['id']);
+    $scores = gamesScores($pdo, (int) $reservering['id']);
+    $spelerIds = array_map('intval', array_column($spelers, 'id'));
+    $gameIds = array_map('intval', array_column($games, 'id'));
+    $scoreInvoer = null;    // ingevulde tekst na een fout, zodat niets verloren gaat
+    $scoreFouten = [];
 
     if (isPost()) {
         controleerCsrf();
@@ -52,8 +58,19 @@ if ($reservering !== null) {
                 zetMelding('fout', 'Deze speler bestaat niet (meer).');
             }
             stuurDoor($terugUrl);
+        } elseif ($actie === 'scores_opslaan') {
+            // Eis 8: scores invoeren en wijzigen (leeg veld = score wissen)
+            $uitkomst = gamesVerwerkScoreInvoer($_POST['score'] ?? [], $gameIds, $spelerIds);
+            if ($uitkomst['fouten'] === []) {
+                gamesSlaScoresOp($pdo, $uitkomst['scores']);
+                zetMelding('succes', 'De scores zijn opgeslagen.');
+                stuurDoor($terugUrl . '#scores');
+            }
+            $scoreInvoer = $uitkomst['invoer'];
+            $scoreFouten = $uitkomst['fouten'];
         }
     }
+    $statistiek = gamesSpelerStatistiek($scores, $spelerIds);
 } else {
     $reserveringen = gamesReserveringenVoorGebruiker($pdo, $gebruiker);
 }
@@ -177,6 +194,66 @@ require __DIR__ . '/includes/header.php';
         </section>
 <?php endif; ?>
     </div>
+
+    <section class="games-scores" id="scores">
+        <h2>Scores</h2>
+<?php if ($games === []): ?>
+        <p>Er zijn nog geen games bij deze reservering. Voeg eerst een game toe om scores in te vullen.</p>
+<?php elseif ($spelers === []): ?>
+        <p>Voeg eerst spelers toe om scores in te vullen.</p>
+<?php else: ?>
+<?php if ($scoreFouten !== []): ?>
+        <?= meldingHtml('fout', 'Een score is een heel getal van 0 tot en met ' . MAX_SCORE . '. Controleer de rood gemarkeerde vakken.') ?>
+<?php endif; ?>
+<?php if ($magWijzigen): ?>
+        <p class="hulp">Vul per game de score van elke speler in (0 tot en met <?= MAX_SCORE ?>). Laat een vak leeg als er geen score is; een bestaande score wis je door het vak leeg te maken.</p>
+        <form method="post" action="<?= e($terugUrl) ?>#scores" novalidate>
+            <?= csrfVeld() ?>
+            <input type="hidden" name="actie" value="scores_opslaan">
+<?php endif; ?>
+            <div class="tabel-wrap">
+                <table class="tabel tabel-gestreept games-scoretabel">
+                    <caption class="sr-only">Scores per speler en per game</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Speler</th>
+<?php foreach ($games as $game): ?>
+                            <th scope="col" class="getal">Game <?= (int) $game['volgnummer'] ?></th>
+<?php endforeach; ?>
+                            <th scope="col" class="getal">Totaal</th>
+                            <th scope="col" class="getal">Beste</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+<?php foreach ($spelers as $speler): $sid = (int) $speler['id']; ?>
+                        <tr>
+                            <th scope="row"><?= e($speler['naam']) ?></th>
+<?php foreach ($games as $game): $gid = (int) $game['id'];
+    $heeftFout = isset($scoreFouten[$gid][$sid]);
+    $waarde = $scoreInvoer !== null ? $scoreInvoer[$gid][$sid] : (isset($scores[$gid][$sid]) ? (string) $scores[$gid][$sid] : ''); ?>
+                            <td class="getal">
+<?php if ($magWijzigen): ?>
+                                <label class="sr-only" for="score-<?= $gid ?>-<?= $sid ?>">Score <?= e($speler['naam']) ?>, game <?= (int) $game['volgnummer'] ?></label>
+                                <input class="games-score-invoer<?= $heeftFout ? ' games-score-fout' : '' ?>" type="text" inputmode="numeric" maxlength="3"
+                                       id="score-<?= $gid ?>-<?= $sid ?>" name="score[<?= $gid ?>][<?= $sid ?>]" value="<?= e($waarde) ?>"<?= $heeftFout ? ' aria-invalid="true"' : '' ?>>
+<?php else: ?>
+                                <?= $waarde === '' ? '&ndash;' : e($waarde) ?>
+<?php endif; ?>
+                            </td>
+<?php endforeach; ?>
+                            <td class="getal"><?= (int) $statistiek[$sid]['totaal'] ?></td>
+                            <td class="getal"><?= $statistiek[$sid]['beste'] === null ? '&ndash;' : (int) $statistiek[$sid]['beste'] ?></td>
+                        </tr>
+<?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+<?php if ($magWijzigen): ?>
+            <button class="knop knop-primair games-scores-knop" type="submit">Scores opslaan</button>
+        </form>
+<?php endif; ?>
+<?php endif; ?>
+    </section>
 <?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
