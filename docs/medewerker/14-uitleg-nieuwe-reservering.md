@@ -16,7 +16,7 @@ Eis 15: *"Als medewerker wil ik reserveringen kunnen aanmaken, zodat ik klanten 
 3. **Formulier in drie delen:** (1) Wie, (2) Wanneer en waar, (3) Controleren. Er zijn twee knoppen met `name="actie"`: *Controleren en prijs tonen* en *Bevestigen en opslaan*.
 4. **Controleren (POST).** Eerst `controleerCsrf()`. Dan controleert de server alles: `medewerkerValideerContact()` en `medewerkerValideerReservering()` (die gebruikt `valideerTijdslot()` en `valideerGasten()` uit `regels.php`). Bij fouten staat de foutmelding bij het veld en blijft alles ingevuld. Zonder fouten verschijnt de donkere samenvatting met tarief per uur, totaalprijs (`berekenPrijs()`), de melding magic bowlen en de knop Bevestigen. Er is bewust geen JavaScript: de prijs komt van de server, dus altijd gelijk aan wat wordt opgeslagen.
 5. **Opslaan (POST).** Alles wordt opnieuw gecontroleerd (de knop kan met een nagemaakt formulier worden omzeild). Dan `medewerkerMaakReservering()`.
-6. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), een redirect (Post/Redirect/Get) naar `bezetting.php?datum=...`, zonder succesmelding: de nieuwe reservering staat meteen in het rooster. Er wordt niet naar `reserveringen.php?id=` gestuurd omdat die pagina nog een stub is; zodra die klaar is kan dat in een regel worden aangepast.
+6. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), een redirect (Post/Redirect/Get) naar het detail, zonder succesmelding: de nieuwe reservering staat meteen in het rooster. Sinds `reserveringen.php` klaar is, stuurt de pagina door naar `reserveringen.php?id=<nieuw id>`: je ziet meteen het detail van de reservering (zie `15-uitleg-reserveringen.md`).
 
 Een medewerker heeft geen 24-uursgrens (die geldt alleen voor klanten, `klantMagWijzigen`), maar een tijdslot in het verleden wordt geweigerd door `valideerTijdslot()`. Kinderen op een baan zonder hekjes geeft alleen een waarschuwing.
 
@@ -69,3 +69,8 @@ Bij "1. Wie is de klant?" zie je nu alleen de velden die bij je keuze horen:
 - **Klant met account:** de klantkeuze en het optionele andere telefoonnummer.
 
 Hoe het werkt: elk blok heeft `data-soort="gast"` of `data-soort="account"`. De server zet het `hidden`-attribuut op het blok dat niet gekozen is, zodat de pagina ook zonder JavaScript klopt. `js/medewerker_reservering.js` wisselt de blokken direct als je een andere keuze aanklikt. Het script staat in een apart bestand, want de Content-Security-Policy staat geen inline script toe. De validatie blijft op de server (`soort` bepaalt welke velden gecontroleerd worden).
+
+
+### Aanpassing: gedeeld formulierdeel (reserveren en wijzigen)
+
+Deel 2 ("Wanneer en waar": datum, tijd, baan, gasten, snackpakket, feest, opmerking) staat nu in `includes/medewerker_reservering_formulier.php` als functie `toonReserveringVelden($w, $fouten, $banen, $nieuw)`. `reservering_nieuw.php` en het wijzigformulier in `reserveringen.php` gebruiken dezelfde functie, zodat de velden maar op een plek staan. Met `$nieuw = true` is er de keuze "Automatisch" en "Alleen hekjes"; bij wijzigen kies je een vaste baan. Ook `gekozen()` verhuisde daarheen. Het gedrag van deze pagina is niet veranderd (alle tests slagen).

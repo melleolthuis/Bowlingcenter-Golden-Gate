@@ -176,6 +176,38 @@ controleer('MW-70', 'bevestigingsmail bevat datum, baan en prijs', [true, true, 
     return [str_contains($t, '12-01-2030'), str_contains($t, 'Baan: 3'), str_contains($t, '61,50')];
 })());
 
+// --- Reserveringen bekijken, wijzigen en annuleren (pure functies) ---
+// $nu = maandag 2030-01-07 12:00
+$bewerk = fn(array $wijzig) => medewerkerMagBewerken($wijzig + ['status' => 'actief', 'datum' => '2030-01-08', 'start_uur' => 14], $nu);
+controleer('MW-72', 'bewerkbaar: actief en in de toekomst', true, $bewerk([]));
+controleer('UT-47', 'niet bewerkbaar: geannuleerd', false, $bewerk(['status' => 'geannuleerd']));
+controleer('UT-47', 'niet bewerkbaar: gisteren (verleden)', false, $bewerk(['datum' => '2030-01-06']));
+controleer('MW-73', 'niet bewerkbaar: vandaag 12:00 is al begonnen', false, $bewerk(['datum' => '2030-01-07', 'start_uur' => 12]));
+controleer('MW-74', 'wel bewerkbaar: vandaag 14:00 begint nog', true, $bewerk(['datum' => '2030-01-07', 'start_uur' => 14]));
+controleer('UT-46', 'medewerker mag binnen 24 uur (klant niet): start over 2 uur', [true, false], [$bewerk(['datum' => '2030-01-07', 'start_uur' => 14]), klantMagWijzigen('2030-01-07', 14, $nu)]);
+$actief = ['status' => 'actief'];
+controleer('UT-44', 'annuleerWaarden: status geannuleerd en wie het deed', ['status' => 'geannuleerd', 'geannuleerd_door' => 7], annuleerWaarden($actief, 7));
+controleer('UT-45', 'annuleerWaarden: al geannuleerd geeft null (dubbel annuleren kan niet)', null, annuleerWaarden(['status' => 'geannuleerd'], 7));
+controleer('MW-75', 'statuslabel: tekst en kleurklasse', [['Actief', 'badge-groen'], ['Geannuleerd', 'badge-rood']],
+    [array_values(medewerkerStatusLabel('actief')), array_values(medewerkerStatusLabel('geannuleerd'))]);
+controleer('MW-76', 'opties als tekst', [[], ['Snackpakket luxe', 'Kinderpartij'], ['Vrijgezellenfeest']], [
+    medewerkerOpties(['snackpakket' => 'geen', 'kinderpartij' => 0, 'vrijgezellenfeest' => 0]),
+    medewerkerOpties(['snackpakket' => 'luxe', 'kinderpartij' => 1, 'vrijgezellenfeest' => 0]),
+    medewerkerOpties(['snackpakket' => 'geen', 'kinderpartij' => 0, 'vrijgezellenfeest' => 1])]);
+controleer('MW-77', 'LIKE-escape: % _ en | worden gewone tekens', ['100|%', 'a|_b', 'x||y', 'gewoon'],
+    [medewerkerLikeEscape('100%'), medewerkerLikeEscape('a_b'), medewerkerLikeEscape('x|y'), medewerkerLikeEscape('gewoon')]);
+controleer('MW-78', 'filter: zonder GET is het vandaag en later, alle statussen, pagina 1',
+    ['van' => '2030-01-07', 'tot' => '', 'status' => 'alle', 'zoek' => '', 'pagina' => 1], medewerkerNormaliseerFilter([], '2030-01-07'));
+controleer('MW-79', 'filter: ongeldige waarden vallen weg, zoekterm wordt getrimd',
+    ['van' => '', 'tot' => '', 'status' => 'alle', 'zoek' => 'mulder', 'pagina' => 1],
+    medewerkerNormaliseerFilter(['van' => '2030-02-30', 'tot' => 'abc', 'status' => 'x', 'zoek' => '  mulder ', 'pagina' => '-4'], '2030-01-07'));
+controleer('MW-80', 'filter: lege "van" (veld leeggemaakt) = geen ondergrens; pagina 3 en status blijven',
+    ['van' => '', 'tot' => '2030-03-01', 'status' => 'geannuleerd', 'zoek' => '', 'pagina' => 3],
+    medewerkerNormaliseerFilter(['van' => '', 'tot' => '2030-03-01', 'status' => 'geannuleerd', 'pagina' => '3'], '2030-01-07'));
+controleer('MW-81', 'filter: een array in de URL (zoek[]=1) wordt genegeerd', '', medewerkerNormaliseerFilter(['zoek' => ['1'], 'status' => ['actief']], '2030-01-07')['zoek']);
+controleer('MW-82', 'filter valideren: van na tot is een fout, anders niet', [['tot'], []],
+    [array_keys(medewerkerValideerFilter(['van' => '2030-02-01', 'tot' => '2030-01-01'])), medewerkerValideerFilter(['van' => '', 'tot' => '2030-01-01'])]);
+
 if ($pdo !== null) {
     echo "\n-- Database-tests (in een transactie, wordt teruggedraaid) --\n";
     $pdo->beginTransaction();
@@ -244,6 +276,68 @@ if ($pdo !== null) {
         controleer('DB-23', 'alleen hekjes: baan 8 (7 is bezet)', 8, (int) $a4['baan_nummer']);
         controleer('DB-24', 'alle hekjesbanen bezet: geweigerd', true, $conflict(['alleen_hekjes' => true] + $autoBasis));
         controleer('DB-25', 'weekendprijs over 18:00: za 17-19 = 28 + 33,50', ['61.50'], [medewerkerReserveringMetId($pdo, medewerkerMaakReservering($pdo, ['datum' => '2030-01-12', 'start_uur' => 17, 'baan_nummer' => 1] + $basis))['prijs']]);
+
+        // --- Reserveringen zoeken, wijzigen en annuleren (eis 12 en 13) ---
+        $d3 = '2030-01-09'; // woensdag: 24 euro per uur
+        $res3 = fn(array $wijzig) => medewerkerMaakReservering($pdo, $wijzig + ['datum' => $d3, 'start_uur' => 14, 'uren' => 2] + $basis);
+        $idA = $res3(['gast_naam' => 'Zoek Alfa', 'gast_telefoon' => '0698765432', 'baan_nummer' => 3]);
+        $idB = $res3(['gast_naam' => 'Zoek Beta', 'gast_telefoon' => '0655555555', 'gast_email' => 'beta@example.com', 'baan_nummer' => 4]);
+        $idC = $res3(['gast_naam' => 'Zoek Gamma', 'baan_nummer' => 3, 'start_uur' => 17, 'uren' => 1]);
+        $aantalDag = fn() => (int) $pdo->query("SELECT COUNT(*) FROM reserveringen WHERE datum = '$d3'")->fetchColumn();
+        $rij = fn(int $id) => medewerkerReserveringOphalen($pdo, $id);
+
+        // Annuleren
+        controleer('UT-44', 'annuleren lukt', true, medewerkerAnnuleerReservering($pdo, $idB, $medewerker));
+        $b = $rij($idB);
+        controleer('UT-44', 'status geannuleerd, geannuleerd_op gevuld, geannuleerd_door = medewerker', ['geannuleerd', true, $medewerker], [$b['status'], $b['geannuleerd_op'] !== null, (int) $b['geannuleerd_door']]);
+        controleer('DB-26', 'annuleren verwijdert niets: de rij bestaat nog, 3 reserveringen op de dag', [true, 3], [$b !== null, $aantalDag()]);
+        controleer('UT-45', 'tweede annulering van dezelfde reservering mislukt', false, medewerkerAnnuleerReservering($pdo, $idB, $medewerker));
+        controleer('UT-44', 'na annuleren is baan 4 om 14:00 weer vrij', true, in_array(4, nummers(medewerkerBeschikbareBanen($pdo, $d3, 14, 2)), true));
+        $opnieuw = medewerkerMaakReservering($pdo, ['datum' => $d3, 'baan_nummer' => 4, 'start_uur' => 14] + $basis);   // gooit een fout als de baan nog bezet was
+        controleer('DB-27', 'op die baan en tijd kan opnieuw worden geboekt', true, $opnieuw > 0);
+        $pdo->prepare('DELETE FROM reserveringen WHERE id = ?')->execute([$opnieuw]);   // opruimen, zodat de zoektests hieronder kloppen
+        controleer('DB-28', 'annuleren van een onbekend id mislukt', false, medewerkerAnnuleerReservering($pdo, 999999, $medewerker));
+        $pdo->prepare("INSERT INTO reserveringen (gast_naam, gast_telefoon, baan_id, datum, start_uur, uren, volwassenen, prijs) VALUES ('Oud Gast', '0611111111', ?, '2020-01-07', 14, 1, 2, 24.00)")->execute([$baanId(6)]);
+        $idOud = (int) $pdo->lastInsertId();
+        controleer('DB-29', 'annuleren van een reservering in het verleden mislukt', [false, 'actief'], [medewerkerAnnuleerReservering($pdo, $idOud, $medewerker), $rij($idOud)['status']]);
+
+        // Wijzigen: gasten, opties, opmerking en een langere duur (prijs opnieuw berekend)
+        $wijzig = fn(int $id, array $w) => medewerkerWijzigReservering($pdo, $id, $w + [
+            'datum' => $d3, 'start_uur' => 14, 'uren' => 2, 'baan_nummer' => 3, 'volwassenen' => 4, 'kinderen' => 0, 'snackpakket' => 'geen',
+            'kinderpartij' => false, 'vrijgezellenfeest' => false, 'opmerking' => '', 'gast_naam' => 'Zoek Alfa', 'gast_email' => null, 'gast_telefoon' => '0698765432']);
+        controleer('DB-30', 'wijzigen van gasten, opties en opmerking lukt', true, $wijzig($idA, ['volwassenen' => 6, 'kinderen' => 2, 'snackpakket' => 'luxe', 'kinderpartij' => true, 'opmerking' => 'Taart mee']));
+        $a = $rij($idA);
+        controleer('DB-31', 'nieuwe waarden staan in de database', [6, 2, 'luxe', 1, 'Taart mee'], [(int) $a['volwassenen'], (int) $a['kinderen'], $a['snackpakket'], (int) $a['kinderpartij'], $a['opmerking']]);
+        controleer('DB-32', 'prijs blijft 2 x 24 = 48,00 (opties kosten niets)', '48.00', $a['prijs']);
+        controleer('DB-33', 'wijzigen naar 3 uur: prijs opnieuw berekend 72,00 en gewijzigd-tijdstip gevuld', ['72.00', true], [$wijzig($idA, ['uren' => 3]) === true ? $rij($idA)['prijs'] : null, $rij($idA)['gewijzigd'] !== null]);
+        controleer('DB-34', 'wijzigen naar een tijdstip dat bezet is (baan 3 om 17:00) wordt geweigerd', ['baan'], array_keys((array) $wijzig($idA, ['start_uur' => 15, 'uren' => 3])));
+        $a = $rij($idA);
+        controleer('DB-35', 'na de weigering is niets veranderd (14:00, 3 uur)', [14, 3], [(int) $a['start_uur'], (int) $a['uren']]);
+        controleer('DB-36', 'kleine verschuiving over het eigen oude slot (15-17) is toegestaan', true, $wijzig($idA, ['start_uur' => 15, 'uren' => 2]));
+        controleer('DB-37', 'verplaatsen naar een andere baan lukt (baan 5)', [true, 5], [$wijzig($idA, ['start_uur' => 15, 'uren' => 2, 'baan_nummer' => 5]), (int) $rij($idA)['baan_nummer']]);
+        controleer('DB-38', 'wijzigen van een geannuleerde reservering wordt geweigerd', ['reservering'], array_keys((array) $wijzig($idB, ['volwassenen' => 2])));
+        controleer('DB-39', 'wijzigen van een reservering in het verleden wordt geweigerd', ['reservering'], array_keys((array) $wijzig($idOud, ['datum' => '2020-01-07', 'baan_nummer' => 6, 'volwassenen' => 2])));
+        controleer('DB-40', 'wijzigen van een onbekend id wordt geweigerd', ['reservering'], array_keys((array) $wijzig(999999, [])));
+
+        // Zoeken (alleen de dag 2030-01-09, zodat de testdata van vandaag niet meetelt)
+        $zoek = fn(array $f) => medewerkerZoekReserveringen($pdo, $f + ['van' => $d3, 'tot' => $d3, 'status' => 'alle', 'zoek' => '', 'pagina' => 1]);
+        $namenVan = fn(array $f) => (function ($z) { $n = array_column($z['rijen'], 'klantnaam'); sort($n); return $n; })($zoek($f));
+        controleer('UT-48', 'zoeken op naam "alfa"', ['Zoek Alfa'], $namenVan(['zoek' => 'alfa']));
+        controleer('UT-48', 'zoeken op "zoek" geeft alle drie, ook de geannuleerde', ['Zoek Alfa', 'Zoek Beta', 'Zoek Gamma'], $namenVan(['zoek' => 'zoek']));
+        controleer('UT-48', 'zoeken op een deel van het telefoonnummer', ['Zoek Beta'], $namenVan(['zoek' => '0655555']));
+        controleer('DB-41', 'telefoon zoeken met spaties ("06 98765") werkt ook', ['Zoek Alfa'], $namenVan(['zoek' => '06 98765']));
+        controleer('DB-42', 'zoeken op e-mailadres', ['Zoek Beta'], $namenVan(['zoek' => 'beta@example']));
+        controleer('UT-48', 'status actief: geannuleerde zit er niet in', ['Zoek Alfa', 'Zoek Gamma'], $namenVan(['status' => 'actief']));
+        controleer('UT-48', 'status geannuleerd: alleen Beta', ['Zoek Beta'], $namenVan(['status' => 'geannuleerd']));
+        controleer('DB-43', 'zoekterm % is geen jokerteken: geen resultaat', [], $namenVan(['zoek' => '%']));
+        controleer('DB-44', 'zoekterm _ is geen jokerteken: geen resultaat', [], $namenVan(['zoek' => '_']));
+        controleer('DB-45', "SQL-injectie in zoekterm geeft geen rijen en geen fout", [], $namenVan(['zoek' => "' OR 1=1 --"]));
+        controleer('DB-46', 'totaal en aantal pagina\'s kloppen', [3, 1], [$zoek([])['totaal'], $zoek([])['paginas']]);
+        controleer('DB-47', 'andere dag is leeg', 0, $zoek(['van' => '2030-01-20', 'tot' => '2030-01-20'])['totaal']);
+        $z = $zoek(['status' => 'actief']);
+        controleer('DB-48', 'lijstrij heeft telefoon, baan en klantnaam', ['0698765432', 5, 'Zoek Alfa'], [$z['rijen'][0]['telefoon'], (int) $z['rijen'][0]['baan_nummer'], $z['rijen'][0]['klantnaam']]);
+        controleer('DB-49', 'onbekend id geeft null', null, medewerkerReserveringOphalen($pdo, 999999));
+        controleer('DB-50', 'detail geeft maker en annuleerder', ['Femke Bakker', 'Femke Bakker'], [$rij($idB)['maker_naam'], $rij($idB)['annuleerder_naam']]);
     } finally {
         $pdo->rollBack();
     }
