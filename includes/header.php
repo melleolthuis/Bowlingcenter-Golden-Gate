@@ -1,0 +1,62 @@
+<?php
+// Gebruik in een pagina (na start.php en eventuele beveiligPagina):
+//   $paginaTitel = 'Mijn reserveringen';           // verplicht
+//   $extraCss = ['css/klant.css'];                  // optioneel, eigen stijl van jouw deel
+//   $toonCookiebanner = false;                      // optioneel
+//   require __DIR__ . '/includes/header.php';
+require_once __DIR__ . '/menu.php';
+$gebruikerNu = huidigeGebruiker($pdo);
+$rolNu = $gebruikerNu['rol'] ?? null;
+$menu = menuVoorRol($menuItems, $rolNu);
+$huidigeBestand = basename($_SERVER['SCRIPT_NAME']);
+$extraCss = $extraCss ?? [];
+?>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e(($paginaTitel ?? 'Home') . ' - ' . SITE_NAAM) ?></title>
+    <link rel="stylesheet" href="css/style.css">
+<?php foreach ($extraCss as $css): ?>
+    <link rel="stylesheet" href="<?= e($css) ?>">
+<?php endforeach; ?>
+</head>
+<body>
+<a class="sla-over" href="#inhoud">Naar de inhoud</a>
+<header class="kop">
+    <div class="kop-binnen">
+        <a class="logo" href="index.php" aria-label="<?= e(SITE_NAAM) ?>, naar de homepage">
+            <span class="logo-bol" aria-hidden="true"></span>
+            <span class="logo-tekst"><strong>Golden Gate</strong><small>Bowlingcenter</small></span>
+        </a>
+        <button class="menu-knop" type="button" aria-expanded="false" aria-controls="hoofdmenu">
+            <span class="menu-knop-streepjes" aria-hidden="true"></span><span class="sr-only">Menu</span>
+        </button>
+        <nav class="nav" id="hoofdmenu" aria-label="Hoofdmenu">
+            <ul class="nav-lijst">
+<?php foreach ($menu as $item): ?>
+                <li><a href="<?= e($item['url']) ?>"<?= $item['url'] === $huidigeBestand ? ' aria-current="page"' : '' ?>><?= e($item['tekst']) ?></a></li>
+<?php endforeach; ?>
+            </ul>
+            <div class="nav-acties">
+<?php if ($gebruikerNu === null): ?>
+                <a class="nav-inloggen" href="inloggen.php">Inloggen</a>
+<?php else: ?>
+                <a class="nav-inloggen" href="mijn_account.php"><?= e($gebruikerNu['voornaam']) ?></a>
+                <form class="uitlog-form" method="post" action="uitloggen.php">
+                    <?= csrfVeld() ?>
+                    <button class="nav-inloggen nav-knop-tekst" type="submit">Uitloggen</button>
+                </form>
+<?php endif; ?>
+<?php if ($rolNu === null || $rolNu === 'klant'): ?>
+                <a class="knop knop-primair knop-klein" href="reserveren.php">Reserveren</a>
+<?php endif; ?>
+            </div>
+        </nav>
+    </div>
+</header>
+<main id="inhoud">
+<?php $melding = toonMelding(); if ($melding !== ''): ?>
+<div class="container melding-wrap"><?= $melding ?></div>
+<?php endif; ?>

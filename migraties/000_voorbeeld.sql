@@ -1,0 +1,3 @@
+-- Voorbeeld van een migratie. Kopieer naar migraties/00X_naam.sql, voer uit met: mariadb -uroot bowling < migraties/00X_naam.sql
+-- en neem dezelfde wijziging op in bowling.sql (tabeldefinitie) zodat een verse import klopt.
+-- Voorbeeld: ALTER TABLE reserveringen ADD COLUMN voorbeeld VARCHAR(50) NULL;

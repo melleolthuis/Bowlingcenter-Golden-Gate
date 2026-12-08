@@ -1,0 +1,10 @@
+# Apache (XAMPP). Pas het pad in ErrorDocument aan als de map niet 'bowlingcenter' heet.
+ErrorDocument 403 /bowlingcenter/403.php
+ErrorDocument 404 /bowlingcenter/404.php
+Options -Indexes
+<FilesMatch "\.(sql|md|jsonl?|php~)$|^router\.php$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
