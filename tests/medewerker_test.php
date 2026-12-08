@@ -169,6 +169,8 @@ controleer('MW-66', 'reservering: onbekend snackpakket', ['snackpakket'], $fout(
 controleer('MW-67', 'reservering: baan 9 bestaat niet, baan 8 wel', [['baan'], []], [$fout(['baan' => '9']), $fout(['baan' => '8'])]);
 controleer('MW-68', 'reservering: opmerking 500 goed, 501 te lang', [[], ['opmerking']], [$fout(['opmerking' => str_repeat('x', 500)]), $fout(['opmerking' => str_repeat('x', 501)])]);
 controleer('MW-69', 'reservering: tekst bij aantal volwassenen geeft een fout', ['volwassenen'], $fout(['volwassenen' => 'abc']));
+controleer('MW-71', 'feest: beide samen geeft een fout, een van de twee of geen is goed', [['feest'], [], [], []],
+    [$fout(['kinderpartij' => '1', 'vrijgezellenfeest' => '1']), $fout(['kinderpartij' => '1']), $fout(['vrijgezellenfeest' => '1']), $fout([])]);
 controleer('MW-70', 'bevestigingsmail bevat datum, baan en prijs', [true, true, true], (function () {
     $t = medewerkerBevestigingsTekst('Piet', ['datum' => '2030-01-12', 'start_uur' => 17, 'uren' => 2, 'baan_nummer' => 3, 'volwassenen' => 4, 'kinderen' => 0, 'snackpakket' => 'basis', 'prijs' => 61.5]);
     return [str_contains($t, '12-01-2030'), str_contains($t, 'Baan: 3'), str_contains($t, '61,50')];
