@@ -6,6 +6,7 @@ $gebruiker = beveiligPagina($pdo, 'medewerker');
 require_once __DIR__ . '/includes/medewerker_functies.php';
 $paginaTitel = 'Nieuwe reservering';
 $extraCss = ['css/medewerker.css'];
+$extraJs = ['js/medewerker_reservering.js'];   // toont alleen het deel van de gekozen soort klant
 
 $banen = medewerkerAlleBanen($pdo);
 $klanten = medewerkerAlleKlanten($pdo);
@@ -150,7 +151,8 @@ require __DIR__ . '/includes/header.php';
             </div>
             <?= veldFout($fouten, 'soort') ?>
 
-            <div class="res-blok">
+            <!-- Alleen het blok van de gekozen soort klant is zichtbaar (de JS wisselt dat bij het kiezen) -->
+            <div class="res-blok" data-soort="gast"<?= $w['soort'] === 'gast' ? '' : ' hidden' ?>>
                 <h2>Zonder account</h2>
 <?php
 toonVeld('gast_naam', 'Naam van de klant', 'text', $w['gast_naam'], $fouten, 'maxlength="100" autocomplete="off"');
@@ -160,7 +162,7 @@ toonVeld('gast_email', 'E-mailadres (niet verplicht, voor de bevestiging)', 'ema
                 <p class="hulp">Naam en telefoonnummer zijn verplicht bij een klant zonder account.</p>
             </div>
 
-            <div class="res-blok">
+            <div class="res-blok" data-soort="account"<?= $w['soort'] === 'account' ? '' : ' hidden' ?>>
                 <h2>Met account</h2>
                 <div class="veld<?= isset($fouten['klant_id']) ? ' veld-met-fout' : '' ?>">
                     <label for="klant_id">Klant</label>
@@ -221,18 +223,30 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
             </div>
             <p class="hulp">Maximaal 8 volwassenen per baan. Met kinderen: maximaal 6 volwassenen en 4 kinderen.</p>
 
+            <!-- Snackpakket: drie keuzes naast elkaar (korte namen, de legenda legt uit waar het over gaat) -->
             <div class="veld<?= isset($fouten['snackpakket']) ? ' veld-met-fout' : '' ?>">
                 <span class="label">Snackpakket</span>
-                <div class="res-keuzes">
-<?php foreach (SNACKPAKKETTEN as $sleutel => $naam): ?>
-                    <label class="keuzekaart"><input type="radio" name="snackpakket" value="<?= e($sleutel) ?>"<?= gekozen($w['snackpakket'], $sleutel, ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><span><?= e($naam) ?></span></span></label>
+                <div class="res-drie">
+<?php foreach (['geen' => 'Geen', 'basis' => 'Basis', 'luxe' => 'Luxe'] as $sleutel => $naam): ?>
+                    <label class="keuzekaart res-optie"><input type="radio" name="snackpakket" value="<?= e($sleutel) ?>"<?= gekozen($w['snackpakket'], $sleutel, ' checked') ?>>
+                        <span class="keuzekaart-inhoud"><strong><?= e($naam) ?></strong></span></label>
 <?php endforeach; ?>
                 </div>
                 <?= veldFout($fouten, 'snackpakket') ?>
             </div>
-            <label class="vink"><input type="checkbox" name="kinderpartij" value="1"<?= gekozen($w['kinderpartij'], '1', ' checked') ?>> <span>Kinderpartij</span></label>
-            <label class="vink"><input type="checkbox" name="vrijgezellenfeest" value="1"<?= gekozen($w['vrijgezellenfeest'], '1', ' checked') ?>> <span>Vrijgezellenfeest</span></label>
+
+            <!-- Partijen: twee keuzekaarten naast elkaar, beide aan te vinken -->
+            <div class="veld">
+                <span class="label">Feest (niet verplicht)</span>
+                <div class="res-twee">
+                    <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="kinderpartij" value="1"<?= gekozen($w['kinderpartij'], '1', ' checked') ?>>
+                        <span class="keuzekaart-inhoud"><strong>Kinderpartij</strong><small>Chips, cola en een verrassing</small></span></label>
+                    <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="vrijgezellenfeest" value="1"<?= gekozen($w['vrijgezellenfeest'], '1', ' checked') ?>>
+                        <span class="keuzekaart-inhoud"><strong>Vrijgezellenfeest</strong><small>Voor de groep van de bruid of bruidegom</small></span></label>
+                </div>
+                <p class="hulp">Je kunt één feest kiezen. Klik je op het andere feest, dan vervalt de eerste keuze.</p>
+                <?= veldFout($fouten, 'feest') ?>
+            </div>
 
             <div class="veld<?= isset($fouten['opmerking']) ? ' veld-met-fout' : '' ?>">
                 <label for="opmerking">Opmerking (niet verplicht, maximaal 500 tekens)</label>

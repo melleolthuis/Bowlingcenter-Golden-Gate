@@ -61,3 +61,11 @@ Datum: 2026-12-08.
 - **Geen succesmelding meer na opslaan.** De gebruiker wil minder meldingen; na het opslaan zie je de reservering direct als groen blok in het rooster. Alleen de aanroep van `zetMelding()` is verwijderd, de redirect naar `bezetting.php?datum=..` is gelijk gebleven.
 - **Foutmeldingen blijven.** Meldingen die de gebruiker nodig heeft om verder te komen blijven bij het veld staan (bijvoorbeeld 'Deze baan is al bezet', naam ontbreekt, ongeldig telefoonnummer, ongeldig tijdslot), net als de waarschuwing over kinderen op een baan zonder hekjes en de korte foutregel bovenaan het formulier.
 - De knop 'Nieuwe reservering' op `bezetting.php` linkt naar deze pagina met `?datum=` en vult de datum voor.
+
+### Aanpassing: alleen de velden van de gekozen soort klant (2026-12-08)
+
+Bij "1. Wie is de klant?" zie je nu alleen de velden die bij je keuze horen:
+- **Klant zonder account:** naam, telefoonnummer en e-mailadres.
+- **Klant met account:** de klantkeuze en het optionele andere telefoonnummer.
+
+Hoe het werkt: elk blok heeft `data-soort="gast"` of `data-soort="account"`. De server zet het `hidden`-attribuut op het blok dat niet gekozen is, zodat de pagina ook zonder JavaScript klopt. `js/medewerker_reservering.js` wisselt de blokken direct als je een andere keuze aanklikt. Het script staat in een apart bestand, want de Content-Security-Policy staat geen inline script toe. De validatie blijft op de server (`soort` bepaalt welke velden gecontroleerd worden).

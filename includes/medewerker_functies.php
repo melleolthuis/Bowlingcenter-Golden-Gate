@@ -352,6 +352,11 @@ function medewerkerValideerReservering(array $invoer, ?int $nu = null): array
     if (!array_key_exists((string) ($invoer['snackpakket'] ?? ''), SNACKPAKKETTEN)) {
         $fouten['snackpakket'] = 'Kies een snackpakket uit de lijst.';
     }
+    // Feest: een kinderpartij en een vrijgezellenfeest tegelijk kan niet, kies er hoogstens één
+    $isAan = fn($sleutel) => in_array($invoer[$sleutel] ?? '', ['1', 1, true], true);
+    if ($isAan('kinderpartij') && $isAan('vrijgezellenfeest')) {
+        $fouten['feest'] = 'Kies een kinderpartij of een vrijgezellenfeest, niet allebei.';
+    }
     $baan = trim((string) ($invoer['baan'] ?? ''));
     if ($baan !== '' && (medewerkerGetal($baan) === null || (int) $baan < 0 || (int) $baan > AANTAL_BANEN)) {
         $fouten['baan'] = 'Deze baan bestaat niet.';
