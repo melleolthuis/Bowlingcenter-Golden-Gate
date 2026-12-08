@@ -1,17 +1,259 @@
 <?php
 // DEEL: Games. Eigenaar van dit bestand: de student van dat deel (zie docs/werkafspraken.md).
+// Eis 6: alleen ingelogde gebruikers komen hier. Niet ingelogd? beveiligPagina() stuurt naar inloggen.php
+// en na het inloggen komt de klant vanzelf terug op deze pagina.
+// Eis 7: games.php?reservering=ID toont de spelerslijst van één reservering (toevoegen en verwijderen).
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, ['klant', 'medewerker']);
-// require_once __DIR__ . '/includes/games_functies.php';   // eigen functies en SQL van dit deel
+require_once __DIR__ . '/includes/games_functies.php';
+
+$isKlant = $gebruiker['rol'] === 'klant';
+
+// --- Eén reservering gekozen? ------------------------------------------------
+$reservering = null;
+$reserveringId = filter_var($_GET['reservering'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($reserveringId !== false) {
+    $reservering = gamesHaalReservering($pdo, $reserveringId, $gebruiker);
+    if ($reservering === null) {
+        toonFoutpagina(404);   // bestaat niet, of is van een andere klant
+    }
+}
+
+$fouten = [];
+$nieuweNaam = '';
+
+if ($reservering !== null) {
+    $terugUrl = 'games.php?reservering=' . (int) $reservering['id'];
+    $magWijzigen = $reservering['status'] === 'actief';
+    $spelers = gamesSpelers($pdo, (int) $reservering['id']);
+    $games = gamesGames($pdo, (int) $reservering['id']);
+    $scores = gamesScores($pdo, (int) $reservering['id']);
+    $spelerIds = array_map('intval', array_column($spelers, 'id'));
+    $gameIds = array_map('intval', array_column($games, 'id'));
+    $scoreInvoer = null;    // ingevulde tekst na een fout, zodat niets verloren gaat
+    $scoreFouten = [];
+
+    if (isPost()) {
+        controleerCsrf();
+        if (!$magWijzigen) {
+            zetMelding('fout', 'Deze reservering is geannuleerd; de spelerslijst kan niet meer worden gewijzigd.');
+            stuurDoor($terugUrl);
+        }
+        $actie = postWaarde('actie');
+
+        if ($actie === 'speler_toevoegen') {
+            $nieuweNaam = postWaarde('naam');
+            $fout = gamesValideerSpelerNaam($nieuweNaam, array_column($spelers, 'naam'));
+            if ($fout === null) {
+                gamesVoegSpelerToe($pdo, (int) $reservering['id'], $nieuweNaam);
+                zetMelding('succes', $nieuweNaam . ' is toegevoegd aan de spelerslijst.');
+                stuurDoor($terugUrl);
+            }
+            $fouten['naam'] = $fout;
+        } elseif ($actie === 'speler_verwijderen') {
+            $spelerId = filter_var($_POST['speler_id'] ?? '', FILTER_VALIDATE_INT);
+            if ($spelerId !== false && gamesVerwijderSpeler($pdo, (int) $reservering['id'], $spelerId)) {
+                zetMelding('succes', 'De speler is verwijderd.');
+            } else {
+                zetMelding('fout', 'Deze speler bestaat niet (meer).');
+            }
+            stuurDoor($terugUrl);
+        } elseif ($actie === 'scores_opslaan') {
+            // Eis 8: scores invoeren en wijzigen (leeg veld = score wissen)
+            $uitkomst = gamesVerwerkScoreInvoer($_POST['score'] ?? [], $gameIds, $spelerIds);
+            if ($uitkomst['fouten'] === []) {
+                gamesSlaScoresOp($pdo, $uitkomst['scores']);
+                zetMelding('succes', 'De scores zijn opgeslagen.');
+                stuurDoor($terugUrl . '#scores');
+            }
+            $scoreInvoer = $uitkomst['invoer'];
+            $scoreFouten = $uitkomst['fouten'];
+        }
+    }
+    $statistiek = gamesSpelerStatistiek($scores, $spelerIds);
+} else {
+    $reserveringen = gamesReserveringenVoorGebruiker($pdo, $gebruiker);
+}
+
 $paginaTitel = 'Games en scores';
-// $extraCss = ['css/games.css'];
+$extraCss = ['css/games.css'];
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina">
+<?php if ($reservering === null): ?>
     <h1>Games en scores</h1>
-    <div class="stub-vak">
-        <p><strong>Nog te bouwen (eisen 6-10).</strong></p>
-        <p>Hier komen spelers, games en scores per reservering en de grafiek (eisen 6 t/m 10). Aangenomen: klanten zien hun eigen reserveringen, medewerkers (en de beheerder) alle; pas de rollen aan als de opdracht anders vraagt.</p>
+
+    <section class="kaart-formulier games-account">
+        <h2>Welkom, <?= e($gebruiker['voornaam']) ?></h2>
+        <p>Je bent ingelogd als <strong><?= e($gebruiker['email']) ?></strong> <span class="badge badge-geel"><?= e($gebruiker['rol']) ?></span></p>
+        <div class="knoppenrij">
+            <a class="knop knop-secundair" href="mijn_account.php">Mijn account</a>
+        </div>
+    </section>
+
+    <h2><?= $isKlant ? 'Mijn reserveringen' : 'Alle reserveringen' ?></h2>
+<?php if ($reserveringen === []): ?>
+    <p class="melding melding-info">
+        Er zijn nog geen reserveringen.<?php if ($isKlant): ?> <a href="reserveren.php">Maak een reservering</a> om games en scores bij te houden.<?php endif; ?>
+    </p>
+<?php else: ?>
+    <div class="tabel-wrap">
+        <table class="tabel tabel-gestreept">
+            <thead>
+                <tr>
+                    <th scope="col">Datum</th>
+                    <th scope="col">Tijd</th>
+                    <th scope="col">Baan</th>
+<?php if (!$isKlant): ?>
+                    <th scope="col">Klant</th>
+<?php endif; ?>
+                    <th scope="col" class="getal">Spelers</th>
+                    <th scope="col" class="getal">Games</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="sr-only">Actie</span></th>
+                </tr>
+            </thead>
+            <tbody>
+<?php foreach ($reserveringen as $r): ?>
+                <tr>
+                    <td><?= e(dagNaam($r['datum'])) ?> <?= e(formatDatum($r['datum'])) ?></td>
+                    <td><?= e(formatTijd((int) $r['start_uur'])) ?> - <?= e(formatTijd((int) $r['start_uur'] + (int) $r['uren'])) ?></td>
+                    <td><?= (int) $r['baan'] ?></td>
+<?php if (!$isKlant): ?>
+                    <td><?= e($r['klant_naam']) ?></td>
+<?php endif; ?>
+                    <td class="getal"><?= (int) $r['aantal_spelers'] ?></td>
+                    <td class="getal"><?= (int) $r['aantal_games'] ?></td>
+                    <td>
+<?php if ($r['status'] === 'geannuleerd'): ?>
+                        <span class="badge badge-grijs">Geannuleerd</span>
+<?php else: ?>
+                        <span class="badge badge-groen">Actief</span>
+<?php endif; ?>
+                    </td>
+                    <td><a class="knop knop-secundair knop-klein" href="games.php?reservering=<?= (int) $r['id'] ?>">Spelers</a></td>
+                </tr>
+<?php endforeach; ?>
+            </tbody>
+        </table>
     </div>
+<?php endif; ?>
+
+<?php else: ?>
+    <p><a href="games.php">&larr; Terug naar het overzicht</a></p>
+    <h1>Spelers</h1>
+    <p>
+        Reservering van <strong><?= e(dagNaam($reservering['datum'])) ?> <?= e(formatDatum($reservering['datum'])) ?></strong>,
+        <?= e(formatTijd((int) $reservering['start_uur'])) ?> - <?= e(formatTijd((int) $reservering['start_uur'] + (int) $reservering['uren'])) ?>,
+        baan <?= (int) $reservering['baan'] ?><?php if (!$isKlant): ?>, klant <?= e($reservering['klant_naam']) ?><?php endif; ?>.
+    </p>
+<?php if (!$magWijzigen): ?>
+    <p class="melding melding-info">Deze reservering is geannuleerd. Je kunt de spelers alleen bekijken.</p>
+<?php endif; ?>
+
+    <div class="raster raster-2">
+        <section class="kaart-formulier">
+            <h2>Spelerslijst (<?= count($spelers) ?> van <?= MAX_SPELERS_PER_RESERVERING ?>)</h2>
+<?php if ($spelers === []): ?>
+            <p>Er staan nog geen spelers in de lijst.</p>
+<?php else: ?>
+            <ul class="games-spelers">
+<?php foreach ($spelers as $speler): ?>
+                <li>
+                    <span class="games-speler-naam"><?= e($speler['naam']) ?></span>
+<?php if ($magWijzigen): ?>
+                    <form method="post" action="<?= e($terugUrl) ?>">
+                        <?= csrfVeld() ?>
+                        <input type="hidden" name="actie" value="speler_verwijderen">
+                        <input type="hidden" name="speler_id" value="<?= (int) $speler['id'] ?>">
+                        <button class="knop knop-gevaar knop-klein" type="submit">Verwijder<span class="sr-only"> <?= e($speler['naam']) ?></span></button>
+                    </form>
+<?php endif; ?>
+                </li>
+<?php endforeach; ?>
+            </ul>
+<?php if ($magWijzigen): ?>
+            <p class="hulp">Let op: als je een speler verwijdert, worden ook zijn scores verwijderd.</p>
+<?php endif; ?>
+<?php endif; ?>
+        </section>
+
+<?php if ($magWijzigen): ?>
+        <section class="kaart-formulier">
+            <h2>Speler toevoegen</h2>
+<?php if (count($spelers) >= MAX_SPELERS_PER_RESERVERING): ?>
+            <p>De spelerslijst is vol. Verwijder eerst een speler.</p>
+<?php else: ?>
+            <form class="formulier" method="post" action="<?= e($terugUrl) ?>" novalidate>
+                <?= csrfVeld() ?>
+                <input type="hidden" name="actie" value="speler_toevoegen">
+                <?php toonVeld('naam', 'Naam van de speler', 'text', $nieuweNaam, $fouten, 'maxlength="' . GAMES_MAX_NAAM_LENGTE . '" required'); ?>
+                <button class="knop knop-primair" type="submit">Toevoegen</button>
+            </form>
+<?php endif; ?>
+        </section>
+<?php endif; ?>
+    </div>
+
+    <section class="games-scores" id="scores">
+        <h2>Scores</h2>
+<?php if ($games === []): ?>
+        <p>Er zijn nog geen games bij deze reservering. Voeg eerst een game toe om scores in te vullen.</p>
+<?php elseif ($spelers === []): ?>
+        <p>Voeg eerst spelers toe om scores in te vullen.</p>
+<?php else: ?>
+<?php if ($scoreFouten !== []): ?>
+        <?= meldingHtml('fout', 'Een score is een heel getal van 0 tot en met ' . MAX_SCORE . '. Controleer de rood gemarkeerde vakken.') ?>
+<?php endif; ?>
+<?php if ($magWijzigen): ?>
+        <p class="hulp">Vul per game de score van elke speler in (0 tot en met <?= MAX_SCORE ?>). Laat een vak leeg als er geen score is; een bestaande score wis je door het vak leeg te maken.</p>
+        <form method="post" action="<?= e($terugUrl) ?>#scores" novalidate>
+            <?= csrfVeld() ?>
+            <input type="hidden" name="actie" value="scores_opslaan">
+<?php endif; ?>
+            <div class="tabel-wrap">
+                <table class="tabel tabel-gestreept games-scoretabel">
+                    <caption class="sr-only">Scores per speler en per game</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Speler</th>
+<?php foreach ($games as $game): ?>
+                            <th scope="col" class="getal">Game <?= (int) $game['volgnummer'] ?></th>
+<?php endforeach; ?>
+                            <th scope="col" class="getal">Totaal</th>
+                            <th scope="col" class="getal">Beste</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+<?php foreach ($spelers as $speler): $sid = (int) $speler['id']; ?>
+                        <tr>
+                            <th scope="row"><?= e($speler['naam']) ?></th>
+<?php foreach ($games as $game): $gid = (int) $game['id'];
+    $heeftFout = isset($scoreFouten[$gid][$sid]);
+    $waarde = $scoreInvoer !== null ? $scoreInvoer[$gid][$sid] : (isset($scores[$gid][$sid]) ? (string) $scores[$gid][$sid] : ''); ?>
+                            <td class="getal">
+<?php if ($magWijzigen): ?>
+                                <label class="sr-only" for="score-<?= $gid ?>-<?= $sid ?>">Score <?= e($speler['naam']) ?>, game <?= (int) $game['volgnummer'] ?></label>
+                                <input class="games-score-invoer<?= $heeftFout ? ' games-score-fout' : '' ?>" type="text" inputmode="numeric" maxlength="3"
+                                       id="score-<?= $gid ?>-<?= $sid ?>" name="score[<?= $gid ?>][<?= $sid ?>]" value="<?= e($waarde) ?>"<?= $heeftFout ? ' aria-invalid="true"' : '' ?>>
+<?php else: ?>
+                                <?= $waarde === '' ? '&ndash;' : e($waarde) ?>
+<?php endif; ?>
+                            </td>
+<?php endforeach; ?>
+                            <td class="getal"><?= (int) $statistiek[$sid]['totaal'] ?></td>
+                            <td class="getal"><?= $statistiek[$sid]['beste'] === null ? '&ndash;' : (int) $statistiek[$sid]['beste'] ?></td>
+                        </tr>
+<?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+<?php if ($magWijzigen): ?>
+            <button class="knop knop-primair games-scores-knop" type="submit">Scores opslaan</button>
+        </form>
+<?php endif; ?>
+<?php endif; ?>
+    </section>
+<?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
