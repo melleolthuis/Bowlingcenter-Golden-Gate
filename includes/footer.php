@@ -5,7 +5,7 @@ $extraJs = $extraJs ?? [];
 </main>
 <footer class="voet">
     <div class="container">
-        <p><strong class="voet-naam"><?= e(SITE_NAAM) ?></strong></p>
+        <p class="voet-merk"><img class="voet-logo" src="img/logo-icoon.svg" width="40" height="40" alt="" loading="lazy"><strong class="voet-naam"><?= e(SITE_NAAM) ?></strong></p>
         <p><?= e(ADRES) ?> &middot; <?= e(TELEFOON) ?> &middot; <a href="mailto:<?= e(CONTACT_EMAIL) ?>"><?= e(CONTACT_EMAIL) ?></a></p>
         <ul class="voet-links">
 <?php if ($gebruikerNu === null): ?>

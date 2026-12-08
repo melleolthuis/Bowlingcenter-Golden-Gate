@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Bowlingcenter Golden Gate">
+  <title>Bowlingcenter Golden Gate</title>
+  <rect width="64" height="64" rx="14" fill="#fff3d1"/>
+  <path d="M47 6c-3.2 0-5 2.2-5 5 0 2.6 1.2 4.4 2.4 6.2C46 19.6 44 23 43 27c-1 4-2.6 8-2.6 13 0 6 3.4 10 6.6 10s6.6-4 6.6-10c0-5-1.6-9-2.6-13-1-4-3-7.400-1.400-9.800C50.200 15.400 52 13.600 52 11c0-2.800-1.800-5-5-5z" fill="#ffffff" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M45 19h4" stroke="#c8102e" stroke-width="3"/><path d="M44 24.500h6" stroke="#c8102e" stroke-width="3"/>
+  <circle cx="22" cy="40" r="18" fill="#ffc72c" stroke="#222222" stroke-width="3"/>
+  <circle cx="16" cy="33" r="2.6" fill="#222222"/><circle cx="23" cy="30.5" r="2.6" fill="#222222"/><circle cx="21" cy="38" r="2.6" fill="#222222"/>
+</svg>
