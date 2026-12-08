@@ -120,9 +120,7 @@ if (isPost()) {
                     // bewust niets loggen: de mail bevat persoonsgegevens
                 }
             }
-            zetMelding('succes', 'Reservering gemaakt: baan ' . $r['baan_nummer'] . ', ' . formatDatum($r['datum']) . ' '
-                . formatTijd((int) $r['start_uur']) . ' tot ' . formatTijd((int) $r['start_uur'] + (int) $r['uren'])
-                . ', totaal ' . formatEuro((float) $r['prijs']) . '.');
+            // Geen succesmelding: de nieuwe reservering is direct zichtbaar in het rooster
             // reserveringen.php (detailpagina) is nog niet af, daarom terug naar de bezetting van die dag
             stuurDoor('bezetting.php?datum=' . urlencode($r['datum']));
         }

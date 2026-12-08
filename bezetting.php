@@ -10,12 +10,10 @@ $extraCss = ['css/medewerker.css'];
 // --- 1. De datum uit de URL (?datum=JJJJ-MM-DD); ongeldig of leeg = vandaag ---
 $vandaag = date('Y-m-d');
 $datum = getWaarde('datum');
-$datumMelding = '';
 if ($datum === '') {
     $datum = $vandaag;
 } elseif (!medewerkerGeldigeDatum($datum)) {
-    $datum = $vandaag;
-    $datumMelding = 'Die datum is niet geldig. Vandaag wordt getoond.';
+    $datum = $vandaag; // ongeldige datum: stil terug naar vandaag
 }
 
 // --- 2. De gegevens van die dag ophalen (prepared statements in medewerker_functies.php) ---
@@ -34,25 +32,10 @@ $bezetUren = medewerkerBezetteBaanuren($reserveringen, $datum);
 $totaalUren = AANTAL_BANEN * ($sluit - $open);
 $vrijeUren = $totaalUren - $bezetUren;
 
-// --- 4. Het formulier 'Welke banen zijn vrij?' (alleen als er gezocht is) ---
-$zoekUur = (int) getWaarde('uur');
-$zoekUren = getWaarde('uren') === '' ? 1 : (int) getWaarde('uren');
-$alleenHekjes = getWaarde('hekjes') === '1';
-$heeftGezocht = getWaarde('zoek') === '1';
-$zoekFouten = [];
-$vrijeBanen = [];
-if ($heeftGezocht) {
-    $zoekFouten = valideerTijdslot($datum, $zoekUur, $zoekUren);
-    if (!$zoekFouten) {
-        $vrijeBanen = medewerkerBeschikbareBanen($pdo, $datum, $zoekUur, $zoekUren, $alleenHekjes);
-    }
-}
-
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina">
     <h1>Bezetting</h1>
-<?php if ($datumMelding !== '') { echo meldingHtml('info', $datumMelding); } ?>
 
     <!-- Datumkiezer: vorige dag, vandaag, volgende dag en een datumveld (allemaal GET) -->
     <section class="bezetting-datum" aria-label="Kies een dag">
@@ -83,7 +66,7 @@ require __DIR__ . '/includes/header.php';
 
     <!-- Het rooster: banen onder elkaar, uren naast elkaar -->
     <h2>Rooster</h2>
-    <p class="hulp">Tik op een naam voor de details of op &laquo;Vrij&raquo; om direct te boeken. Baan 7 en 8 hebben hekjes. Op een smal scherm schuif je het rooster zijwaarts voor de latere uren.</p>
+    <p class="hulp">Een groen blok is gereserveerd (met de naam van de klant). Tik op een naam voor de details of op &laquo;Vrij&raquo; om direct te boeken. Baan 7 en 8 hebben hekjes. Op een smal scherm schuif je het rooster zijwaarts voor de latere uren.</p>
     <div class="tabel-wrap bezetting-wrap" tabindex="0" role="region" aria-label="Rooster van de banen, scroll zijwaarts voor alle uren">
         <table class="bezetting-tabel">
             <caption class="sr-only">Bezetting per baan en per uur op <?= e(dagNaam($datum)) ?> <?= e(formatDatum($datum)) ?></caption>
@@ -122,55 +105,7 @@ require __DIR__ . '/includes/header.php';
     </div>
     <p class="hulp">Geannuleerde reserveringen staan niet in het rooster. Een uur dat al geweest is, kun je niet meer boeken.</p>
 
-    <!-- Beschikbaarheid op een bepaald moment -->
-    <h2>Welke banen zijn vrij?</h2>
-    <form class="formulier kaart-formulier" method="get" action="bezetting.php#vrije-banen">
-        <input type="hidden" name="datum" value="<?= e($datum) ?>">
-        <input type="hidden" name="zoek" value="1">
-        <div class="veld<?= isset($zoekFouten['starttijd']) ? ' veld-met-fout' : '' ?>">
-            <label for="uur">Starttijd (op <?= e(formatDatum($datum)) ?>)</label>
-            <select id="uur" name="uur">
-<?php for ($uur = $open; $uur < $sluit; $uur++): ?>
-                <option value="<?= e($uur) ?>"<?= $heeftGezocht && $zoekUur === $uur ? ' selected' : '' ?>><?= e(formatTijd($uur)) ?></option>
-<?php endfor; ?>
-            </select>
-            <?= veldFout($zoekFouten, 'starttijd') ?>
-        </div>
-        <div class="veld<?= isset($zoekFouten['uren']) ? ' veld-met-fout' : '' ?>">
-            <label for="uren">Aantal uren</label>
-            <select id="uren" name="uren">
-<?php for ($u = MIN_UREN; $u <= MAX_UREN; $u++): ?>
-                <option value="<?= e($u) ?>"<?= $zoekUren === $u ? ' selected' : '' ?>><?= e($u) ?> uur</option>
-<?php endfor; ?>
-            </select>
-            <?= veldFout($zoekFouten, 'uren') ?>
-        </div>
-        <label class="vink"><input type="checkbox" name="hekjes" value="1"<?= $alleenHekjes ? ' checked' : '' ?>> <span>Alleen banen met hekjes (voor kinderen)</span></label>
-        <?= veldFout($zoekFouten, 'datum') ?>
-        <button class="knop knop-primair" type="submit">Zoek vrije banen</button>
-    </form>
-
-    <div id="vrije-banen" class="bezetting-uitkomst" aria-live="polite">
-<?php if ($heeftGezocht && !$zoekFouten): ?>
-        <h3><?= e(count($vrijeBanen)) ?> van <?= e($alleenHekjes ? count(array_filter($banen, fn($b) => $b['hekjes'])) : count($banen)) ?> banen vrij van <?= e(formatTijd($zoekUur)) ?> tot <?= e(formatTijd($zoekUur + $zoekUren)) ?></h3>
-<?php if ($vrijeBanen): ?>
-        <ul class="bezetting-lijst">
-<?php foreach ($vrijeBanen as $baan): ?>
-            <li>
-                <a class="knop knop-secundair" href="reservering_nieuw.php?datum=<?= e($datum) ?>&amp;baan=<?= e($baan['nummer']) ?>&amp;uur=<?= e($zoekUur) ?>&amp;uren=<?= e($zoekUren) ?>">
-                    Baan <?= e($baan['nummer']) ?><?= $baan['hekjes'] ? ' (hekjes)' : '' ?> boeken
-                </a>
-            </li>
-<?php endforeach; ?>
-        </ul>
-<?php else: ?>
-        <p>Er is op dit moment geen baan vrij.</p>
-<?php endif; ?>
-<?php elseif ($heeftGezocht): ?>
-        <p class="hulp">Kies een tijd die nog mogelijk is om te reserveren (niet in het verleden en binnen de openingstijden).</p>
-<?php endif; ?>
-    </div>
-
-    <p><a class="knop knop-primair" href="reservering_nieuw.php?datum=<?= e($datum) ?>">+ Nieuwe reservering</a></p>
+    <!-- Alleen een knop voor een nieuwe reservering op de gekozen dag -->
+    <p class="bezetting-nieuw"><a class="knop knop-primair" href="reservering_nieuw.php?datum=<?= e($datum) ?>">Nieuwe reservering</a></p>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
