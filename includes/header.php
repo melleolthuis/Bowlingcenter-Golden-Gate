@@ -17,7 +17,9 @@ $extraCss = $extraCss ?? [];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(($paginaTitel ?? 'Home') . ' - ' . SITE_NAAM) ?></title>
+    <link rel="icon" type="image/svg+xml" href="img/logo-icoon.svg">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/retro.css">
 <?php foreach ($extraCss as $css): ?>
     <link rel="stylesheet" href="<?= e($css) ?>">
 <?php endforeach; ?>
@@ -27,8 +29,7 @@ $extraCss = $extraCss ?? [];
 <header class="kop">
     <div class="kop-binnen">
         <a class="logo" href="index.php" aria-label="<?= e(SITE_NAAM) ?>, naar de homepage">
-            <span class="logo-bol" aria-hidden="true"></span>
-            <span class="logo-tekst"><strong>Golden Gate</strong><small>Bowlingcenter</small></span>
+            <img class="logo-beeld" src="img/logo.svg" width="230" height="64" alt="">
         </a>
         <button class="menu-knop" type="button" aria-expanded="false" aria-controls="hoofdmenu">
             <span class="menu-knop-streepjes" aria-hidden="true"></span><span class="sr-only">Menu</span>

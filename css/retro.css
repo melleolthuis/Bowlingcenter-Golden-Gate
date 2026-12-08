@@ -1,0 +1,108 @@
+/* Retro-thema: hippe jaren-80 bowlingbaan.
+   Alleen de kleuren uit de opdracht (rood, geel, zwart, crème, wit, grijs); geen nieuwe kleuren.
+   Geladen na style.css: overschrijft alleen uiterlijk, geen indeling of functionaliteit. */
+
+:root {
+    --retro-streep: repeating-linear-gradient(135deg, var(--rood) 0 14px, var(--geel) 14px 28px, var(--zwart) 28px 42px);
+    --retro-schaduw: 4px 4px 0 var(--zwart);
+}
+
+body { background: var(--creme); }
+
+/* Koppen: dik, hoofdletters, jaren-80 */
+h1, h2, h3, .kaart-kop, .knop, .eyebrow {
+    font-family: "Arial Black", "Arial Bold", Impact, Arial, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+}
+h1 { text-shadow: 3px 3px 0 var(--zwart); }
+h2 { display: inline-block; border-bottom: 5px solid var(--geel); padding-bottom: .1em; }
+.pagina h1 { color: var(--rood); }
+
+/* Header met streepjesband eronder */
+.kop { background: var(--wit); border-bottom: 0; }
+.kop::after { content: ''; display: block; height: 10px; background: var(--retro-streep); }
+.nav-lijst a { text-transform: uppercase; letter-spacing: .04em; font-size: .85rem; }
+.nav-lijst a[aria-current="page"] { color: var(--rood); box-shadow: inset 0 -4px 0 var(--geel); }
+
+/* Knoppen: blokkerig met harde schaduw */
+.knop { border-radius: 6px; border: 3px solid var(--zwart); box-shadow: var(--retro-schaduw); font-size: .9rem; }
+.knop:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--zwart); }
+.knop:active { transform: translate(4px, 4px); box-shadow: none; }
+.knop-primair, .knop-primair:hover { border-color: var(--zwart); }
+.knop-secundair { border-color: var(--zwart); background: var(--geel); color: var(--zwart); }
+.knop-secundair:hover { background: var(--geel); color: var(--zwart); }
+.knop-geel { border-color: var(--zwart); }
+.knop-gevaar { border-color: var(--zwart); }
+.knop[disabled], .knop[aria-disabled="true"] { box-shadow: none; }
+
+/* Hero: donker als een bowlingbaan met neon-randen */
+.hero { background: var(--zwart); color: var(--wit); position: relative; border-bottom: 6px solid var(--geel); }
+.hero::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--rood); }
+.hero h1 { color: var(--geel); text-shadow: 3px 3px 0 var(--rood); }
+.hero .eyebrow { color: var(--geel); }
+.hero .knop-secundair { background: var(--wit); }
+img.hero-foto { border-radius: 4px; border: 4px solid var(--geel); box-shadow: 10px 10px 0 var(--rood); transform: rotate(1.5deg); }
+
+/* Kaarten: dikke rand en harde schaduw */
+.kaart, .kaart-formulier { border: 3px solid var(--zwart); border-radius: 6px; box-shadow: 6px 6px 0 var(--zwart); }
+.kaart-foto { border-bottom: 3px solid var(--zwart); }
+.kaart-grijs { background: var(--wit); border: 3px solid var(--zwart); border-radius: 6px; }
+.kaart-zwart { border-radius: 6px; box-shadow: 6px 6px 0 var(--rood); }
+.kaart-stippel { border: 3px dashed var(--rood); border-radius: 6px; }
+.feit { background: var(--wit); border: 3px solid var(--zwart); border-radius: 6px; box-shadow: var(--retro-schaduw); }
+.feit-zwart { background: var(--zwart); box-shadow: 4px 4px 0 var(--rood); }
+.kaart-kop { font-size: 1.25rem; }
+.badge { border-radius: 4px; text-transform: uppercase; letter-spacing: .04em; border: 2px solid var(--zwart); }
+
+/* Formulieren en keuzes */
+input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="date"],
+input[type="number"], select, textarea { border: 3px solid var(--zwart); border-radius: 4px; }
+.chip span, .dag span, .keuzekaart-inhoud { border: 3px solid var(--zwart); border-radius: 6px; }
+.chip input:checked + span, .dag input:checked + span { background: var(--rood); border-color: var(--zwart); box-shadow: var(--retro-schaduw); }
+.keuzekaart input:checked + .keuzekaart-inhoud { border-color: var(--zwart); background: var(--geel); box-shadow: var(--retro-schaduw); }
+.samenvatting { border-radius: 6px; box-shadow: 6px 6px 0 var(--rood); }
+
+/* Tabellen en meldingen */
+.tabel th { color: var(--zwart); border-bottom: 3px solid var(--zwart); }
+.tabel-gestreept tbody tr:nth-child(even) { background: var(--geel-licht); }
+.melding { border-radius: 4px; border: 3px solid var(--zwart); border-left-width: 10px; }
+
+/* Footer met streepjesband erboven */
+.voet { border-top: 0; position: relative; padding-top: 2.25rem; }
+.voet::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 10px; background: var(--retro-streep); }
+.voet-naam { font-family: "Arial Black", Arial, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+
+.cookiebanner { border-top: 6px solid var(--rood); }
+
+@media (prefers-reduced-motion: reduce) {
+    .knop:hover, .knop:active { transform: none; }
+}
+
+/* ---------- Reserveerformulier (klant en medewerker) ---------- */
+.nieuwe-reservering { max-width: 680px; gap: 1.75rem; }
+.nieuwe-reservering .res-deel {
+    background: var(--wit); border: 3px solid var(--zwart); border-radius: 6px; box-shadow: 6px 6px 0 var(--zwart);
+    padding: 1.5rem 1.1rem 1.1rem;
+}
+.nieuwe-reservering .res-deel legend {
+    background: var(--geel); color: var(--zwart); border: 3px solid var(--zwart); border-radius: 4px; box-shadow: 3px 3px 0 var(--rood);
+    padding: .15rem .8rem; margin-left: .25rem;
+    font-family: "Arial Black", "Arial Bold", Impact, Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; font-size: .95rem;
+}
+.nieuwe-reservering .veld > label, .nieuwe-reservering .veld > .label { text-transform: uppercase; letter-spacing: .03em; font-size: .85rem; }
+.nieuwe-reservering .res-blok { border-top: 3px dashed var(--grijs-midden); }
+.nieuwe-reservering .res-optie .keuzekaart-inhoud { border: 3px solid var(--zwart); border-radius: 6px; }
+.nieuwe-reservering .res-optie input:checked + .keuzekaart-inhoud {
+    background: var(--rood); border-color: var(--zwart); box-shadow: var(--retro-schaduw); transform: translate(-1px, -1px);
+}
+.nieuwe-reservering .res-optie input:not(:checked) + .keuzekaart-inhoud:hover { border-color: var(--zwart); background: var(--geel); }
+.nieuwe-reservering .vink { border: 3px solid var(--zwart); border-radius: 6px; padding: .4rem .75rem; background: var(--geel-licht); }
+.nieuwe-reservering .res-samenvatting { border: 3px solid var(--zwart); margin-top: 1rem; }
+.nieuwe-reservering .samenvatting-totaal { font-size: 1.25rem; font-family: "Arial Black", Arial, sans-serif; }
+.pagina > .samenvatting { max-width: 680px; border: 3px solid var(--zwart); }
+.pagina > .hulp { font-size: 1rem; }
+@media (max-width: 480px) {
+    .nieuwe-reservering .res-drie { grid-template-columns: 1fr; }
+    .nieuwe-reservering .res-deel { box-shadow: 4px 4px 0 var(--zwart); }
+}
