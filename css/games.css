@@ -3,3 +3,13 @@
 /* Eis 6: accountblok bovenaan de gamespagina */
 .games-account { margin-bottom: 1.5rem; }
 .games-account h2 { color: var(--rood); }
+
+/* Eis 7: spelerslijst */
+.games-spelers { list-style: none; margin: 0 0 1rem; padding: 0; }
+.games-spelers li {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    min-height: 44px; padding: .4rem 0; border-bottom: 1px solid var(--grijs-midden);
+}
+.games-spelers li:last-child { border-bottom: 0; }
+.games-spelers form { margin: 0; }
+.games-speler-naam { font-weight: bold; overflow-wrap: anywhere; }
