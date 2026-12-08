@@ -65,3 +65,49 @@
 .res-samenvatting { margin-top: .5rem; }
 .res-samenvatting .samenvatting-regel strong { text-align: right; overflow-wrap: anywhere; }
 .res-magic { color: var(--geel); font-weight: bold; margin: .5rem 0 0; }
+
+/* Het blok van de niet-gekozen soort klant is verborgen (het hidden-attribuut moet winnen van display: grid) */
+.res-blok[hidden] { display: none; }
+
+/* Opties bij een reservering: snackpakket (3 naast elkaar) en feest (2 naast elkaar) als mooie keuzekaarten */
+.res-drie { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.res-optie .keuzekaart-inhoud {
+    flex-direction: column; justify-content: center; align-items: center; text-align: center;
+    gap: .2rem; min-height: 64px; height: 100%; padding: .7rem .5rem;
+}
+.res-optie strong { font-size: 1rem; }
+.res-optie small { color: var(--grijs-donker); line-height: 1.3; }
+.res-partij .keuzekaart-inhoud { min-height: 92px; }
+.res-optie input:checked + .keuzekaart-inhoud { background: var(--rood); border-color: var(--rood); color: var(--wit); }
+.res-optie input:checked + .keuzekaart-inhoud small { color: var(--wit); }
+.res-optie input:checked + .keuzekaart-inhoud::after {
+    content: "\2713"; position: absolute; top: .3rem; right: .5rem; font-weight: bold; font-size: 1rem;
+}
+.res-optie input:not(:checked) + .keuzekaart-inhoud:hover { border-color: var(--rood); background: var(--geel-licht); }
+@media (max-width: 380px) { .res-partij .keuzekaart-inhoud { padding-inline: .4rem; } .res-optie small { font-size: .8rem; } }
+
+/* ---------- Reserveringen: lijst, detail, wijzigen, annuleren (reserveringen.php) ---------- */
+.rl-filter { max-width: 640px; margin-bottom: 1rem; }
+.rl-aantal { font-weight: bold; }
+.rl-lijst { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }
+.rl-kaart { position: relative; background: var(--wit); border: 1px solid var(--grijs-midden); border-left: 6px solid var(--bezet); border-radius: var(--straal-klein); padding: .75rem 1rem; }
+.rl-kaart p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.rl-kaart-geannuleerd { background: var(--grijs); border-left-color: var(--rood); }
+.rl-kop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; }
+.rl-klant { font-size: 1.05rem; }
+.rl-meta { color: var(--grijs-donker); font-size: .9rem; }
+.rl-pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+
+.rd-blok { background: var(--wit); border: 1px solid var(--grijs-midden); border-radius: var(--straal-klein); padding: .75rem 1rem; margin-bottom: 1rem; max-width: 640px; }
+.rd-blok h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+.rd-lijst { display: grid; grid-template-columns: 7rem 1fr; gap: .35rem .75rem; margin: 0; }
+.rd-lijst dt { color: var(--grijs-donker); }
+.rd-lijst dd { margin: 0; overflow-wrap: anywhere; }
+.rd-acties { display: grid; gap: .5rem; margin: 1rem 0; max-width: 640px; }
+
+@media (min-width: 768px) {
+    .rl-lijst { grid-template-columns: 1fr 1fr; }
+    .rd-lijst { grid-template-columns: 10rem 1fr; }
+    .rd-acties { display: flex; flex-wrap: wrap; }
+}
+.rd-blok .hulp { margin: .75rem 0 0; }
