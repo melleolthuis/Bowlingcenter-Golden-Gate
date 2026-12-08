@@ -1,1 +1,5 @@
 /* Eigen stijl van het deel "games". Laad via $extraCss = ["css/games.css"]; in je pagina. Gebruik waar kan de klassen en variabelen uit style.css. */
+
+/* Eis 6: accountblok bovenaan de gamespagina */
+.games-account { margin-bottom: 1.5rem; }
+.games-account h2 { color: var(--rood); }
