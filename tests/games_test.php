@@ -1,0 +1,53 @@
+<?php
+// Unittests voor de functies zonder database in includes/games_functies.php. Starten: php tests/games_test.php
+require __DIR__ . '/../includes/config.php';
+require __DIR__ . '/../includes/regels.php';   // valideerScore()
+require __DIR__ . '/../includes/games_functies.php';
+
+$gelukt = 0; $mislukt = 0;
+function controleer(string $id, string $omschrijving, $verwacht, $werkelijk): void
+{
+    global $gelukt, $mislukt;
+    $ok = $verwacht === $werkelijk;
+    $ok ? $gelukt++ : $mislukt++;
+    printf("%s %-7s %s%s\n", $ok ? 'OK  ' : 'FOUT', $id, $omschrijving,
+        $ok ? '' : ' (verwacht ' . var_export($verwacht, true) . ', kreeg ' . var_export($werkelijk, true) . ')');
+}
+
+// Eis 7: naam van een medespeler
+$lijst = ['Anouk', 'Tim'];
+controleer('GT-01', 'nieuwe naam mag', null, gamesValideerSpelerNaam('Lisa', $lijst));
+controleer('GT-02', 'lege naam mag niet', 'Vul de naam van de speler in.', gamesValideerSpelerNaam('', $lijst));
+controleer('GT-03', 'naam van 60 tekens mag', null, gamesValideerSpelerNaam(str_repeat('a', 60), $lijst));
+controleer('GT-04', 'naam van 61 tekens mag niet', true, gamesValideerSpelerNaam(str_repeat('a', 61), $lijst) !== null);
+controleer('GT-05', 'dubbele naam mag niet (hoofdletters tellen niet)', true, gamesValideerSpelerNaam('anouk', $lijst) !== null);
+$vol = array_map(fn($i) => 'Speler ' . $i, range(1, MAX_SPELERS_PER_RESERVERING));
+controleer('GT-06', 'volle lijst: geen speler erbij', true, gamesValideerSpelerNaam('Nieuw', $vol) !== null);
+controleer('GT-07', 'een plek vrij: speler mag erbij', null, gamesValideerSpelerNaam('Nieuw', array_slice($vol, 1)));
+controleer('GT-08', 'naam met accent telt als 1 teken per letter', null, gamesValideerSpelerNaam(str_repeat('é', 60), []));
+
+// Eis 8: scores verwerken (game 1 en 2, speler 10 en 11)
+$u = gamesVerwerkScoreInvoer([1 => [10 => '142', 11 => ''], 2 => [10 => ' 300 ', 11 => '0']], [1, 2], [10, 11]);
+controleer('GT-09', 'geldige scores worden getallen', [1 => [10 => 142, 11 => null], 2 => [10 => 300, 11 => 0]], $u['scores']);
+controleer('GT-10', 'geldige invoer geeft geen fouten', [], $u['fouten']);
+$u = gamesVerwerkScoreInvoer([1 => [10 => '301', 11 => 'abc']], [1], [10, 11]);
+controleer('GT-11', 'score 301 en tekst zijn fout', [1 => [10 => true, 11 => true]], $u['fouten']);
+controleer('GT-12', 'foute invoer blijft bewaard voor het formulier', '301', $u['invoer'][1][10]);
+$u = gamesVerwerkScoreInvoer([1 => [10 => '-5']], [1], [10]);
+controleer('GT-13', 'negatieve score is fout', [1 => [10 => true]], $u['fouten']);
+$u = gamesVerwerkScoreInvoer([1 => [10 => '100', 77 => '250'], 99 => [10 => '200']], [1], [10]);
+controleer('GT-14', 'game of speler van een andere reservering wordt genegeerd', [1 => [10 => 100]], $u['scores']);
+$u = gamesVerwerkScoreInvoer('geen array', [1], [10]);
+controleer('GT-15', 'kapotte invoer telt als leeg', [1 => [10 => null]], $u['scores']);
+$u = gamesVerwerkScoreInvoer([1 => [10 => ['142']]], [1], [10]);
+controleer('GT-16', 'array in plaats van tekst telt als leeg', [1 => [10 => null]], $u['scores']);
+
+// Eis 8: totaal en beste score per speler
+$st = gamesSpelerStatistiek([1 => [10 => 142, 11 => 97], 2 => [10 => 155]], [10, 11, 12]);
+controleer('GT-17', 'totaal speler 10 = 297', 297, $st[10]['totaal']);
+controleer('GT-18', 'beste score speler 10 = 155', 155, $st[10]['beste']);
+controleer('GT-19', 'speler 11 heeft 1 game gespeeld', 1, $st[11]['aantal']);
+controleer('GT-20', 'speler zonder scores: totaal 0, geen beste', [0, null], [$st[12]['totaal'], $st[12]['beste']]);
+
+echo "\n$gelukt geslaagd, $mislukt mislukt\n";
+exit($mislukt === 0 ? 0 : 1);
