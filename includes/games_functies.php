@@ -9,7 +9,7 @@
  */
 function gamesReserveringenVoorGebruiker(PDO $pdo, array $gebruiker): array
 {
-    $sql = 'SELECT r.id, r.datum, r.start_uur, r.uren, r.status, b.nummer AS baan,
+    $sql = 'SELECT r.id, r.datum, r.start_uur, r.uren, r.volwassenen, r.kinderen, r.status, b.nummer AS baan,
                    COALESCE(CONCAT(g.voornaam, \' \', g.achternaam), r.gast_naam, \'Onbekend\') AS klant_naam,
                    (SELECT COUNT(*) FROM spelers s WHERE s.reservering_id = r.id) AS aantal_spelers,
                    (SELECT COUNT(*) FROM games ga WHERE ga.reservering_id = r.id) AS aantal_games
@@ -38,7 +38,7 @@ const GAMES_MAX_NAAM_LENGTE = 60;   // past bij spelers.naam VARCHAR(60)
  */
 function gamesHaalReservering(PDO $pdo, int $reserveringId, array $gebruiker): ?array
 {
-    $sql = 'SELECT r.id, r.klant_id, r.datum, r.start_uur, r.uren, r.status, b.nummer AS baan,
+    $sql = 'SELECT r.id, r.klant_id, r.datum, r.start_uur, r.uren, r.volwassenen, r.kinderen, r.status, b.nummer AS baan,
                    COALESCE(CONCAT(g.voornaam, \' \', g.achternaam), r.gast_naam, \'Onbekend\') AS klant_naam
             FROM reserveringen r
             JOIN banen b ON b.id = r.baan_id
@@ -63,45 +63,70 @@ function gamesSpelers(PDO $pdo, int $reserveringId): array
 }
 
 /**
- * Controleert de naam van een nieuwe speler (zonder database, getest in tests/games_test.php).
- * $bestaandeNamen: de namen die al in de spelerslijst staan. Geeft een foutmelding of null als het goed is.
+ * Hoeveel invulvakken voor spelers er komen: het aantal gereserveerde personen,
+ * minimaal 1, maximaal MAX_SPELERS_PER_RESERVERING. Staan er al meer spelers in, dan zoveel vakken.
  */
-function gamesValideerSpelerNaam(string $naam, array $bestaandeNamen): ?string
+function gamesAantalSpelerVakken(int $personen, int $aantalSpelers): int
 {
-    $lengte = mb_strlen($naam);
-    if ($lengte < 1) {
-        return 'Vul de naam van de speler in.';
-    }
-    if ($lengte > GAMES_MAX_NAAM_LENGTE) {
-        return 'De naam mag maximaal ' . GAMES_MAX_NAAM_LENGTE . ' tekens hebben.';
-    }
-    if (count($bestaandeNamen) >= MAX_SPELERS_PER_RESERVERING) {
-        return 'Er kunnen maximaal ' . MAX_SPELERS_PER_RESERVERING . ' spelers bij een reservering.';
-    }
-    foreach ($bestaandeNamen as $bestaand) {
-        if (mb_strtolower($bestaand) === mb_strtolower($naam)) {
-            return 'Er staat al een speler met deze naam in de lijst.';
-        }
-    }
-    return null;
-}
-
-/** Voegt een speler toe aan een reservering. */
-function gamesVoegSpelerToe(PDO $pdo, int $reserveringId, string $naam): void
-{
-    $stmt = $pdo->prepare('INSERT INTO spelers (reservering_id, naam) VALUES (?, ?)');
-    $stmt->execute([$reserveringId, $naam]);
+    return max(1, min(MAX_SPELERS_PER_RESERVERING, max($personen, $aantalSpelers)));
 }
 
 /**
- * Verwijdert een speler, maar alleen als die bij deze reservering hoort.
- * Zijn scores gaan mee (ON DELETE CASCADE). Geeft true als er echt iets is verwijderd.
+ * Controleert de ingevulde namen (zonder database, getest in tests/games_test.php).
+ * $invoer: wat er uit het formulier komt (spelers[0], spelers[1], ...). Alleen vakken 0 t/m $aantalVakken-1 tellen.
+ * Geeft ['namen' => [vak => naam of ''], 'fouten' => [vak => melding]].
  */
-function gamesVerwijderSpeler(PDO $pdo, int $reserveringId, int $spelerId): bool
+function gamesVerwerkSpelerInvoer(mixed $invoer, int $aantalVakken): array
 {
-    $stmt = $pdo->prepare('DELETE FROM spelers WHERE id = ? AND reservering_id = ?');
-    $stmt->execute([$spelerId, $reserveringId]);
-    return $stmt->rowCount() > 0;
+    $invoer = is_array($invoer) ? $invoer : [];
+    $uitkomst = ['namen' => [], 'fouten' => []];
+    $gezien = [];
+    for ($vak = 0; $vak < $aantalVakken; $vak++) {
+        $waarde = $invoer[$vak] ?? '';
+        $naam = is_string($waarde) ? trim($waarde) : '';
+        $uitkomst['namen'][$vak] = $naam;
+        if ($naam === '') {
+            continue;   // leeg vak: geen speler
+        }
+        if (mb_strlen($naam) > GAMES_MAX_NAAM_LENGTE) {
+            $uitkomst['fouten'][$vak] = 'De naam mag maximaal ' . GAMES_MAX_NAAM_LENGTE . ' tekens hebben.';
+        } elseif (isset($gezien[mb_strtolower($naam)])) {
+            $uitkomst['fouten'][$vak] = 'Deze naam staat er al. Gebruik bijvoorbeeld ook een achternaam.';
+        }
+        $gezien[mb_strtolower($naam)] = true;
+    }
+    return $uitkomst;
+}
+
+/**
+ * Slaat de spelerslijst op in één transactie. Vak 1 hoort bij de eerste bestaande speler, enzovoort.
+ * Naam veranderd: de naam wordt aangepast (scores blijven). Vak leeg gemaakt: de speler en zijn scores
+ * worden verwijderd (ON DELETE CASCADE). Nieuw vak ingevuld: de speler wordt toegevoegd.
+ */
+function gamesSlaSpelersOp(PDO $pdo, int $reserveringId, array $bestaande, array $namen): void
+{
+    $toevoegen = $pdo->prepare('INSERT INTO spelers (reservering_id, naam) VALUES (?, ?)');
+    $wijzigen = $pdo->prepare('UPDATE spelers SET naam = ? WHERE id = ? AND reservering_id = ?');
+    $verwijderen = $pdo->prepare('DELETE FROM spelers WHERE id = ? AND reservering_id = ?');
+    $pdo->beginTransaction();
+    try {
+        foreach ($namen as $vak => $naam) {
+            $speler = $bestaande[$vak] ?? null;
+            if ($speler === null) {
+                if ($naam !== '') {
+                    $toevoegen->execute([$reserveringId, $naam]);
+                }
+            } elseif ($naam === '') {
+                $verwijderen->execute([(int) $speler['id'], $reserveringId]);
+            } elseif ($naam !== $speler['naam']) {
+                $wijzigen->execute([$naam, (int) $speler['id'], $reserveringId]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $fout) {
+        $pdo->rollBack();
+        throw $fout;
+    }
 }
 
 // --- Eis 8: scores -------------------------------------------------------------
@@ -112,6 +137,79 @@ function gamesGames(PDO $pdo, int $reserveringId): array
     $stmt = $pdo->prepare('SELECT id, volgnummer FROM games WHERE reservering_id = ? ORDER BY volgnummer');
     $stmt->execute([$reserveringId]);
     return $stmt->fetchAll();
+}
+
+// --- Eis 9: games toevoegen en verwijderen --------------------------------------
+
+/**
+ * Het volgnummer voor een nieuwe game (zonder database, getest in tests/games_test.php).
+ * $volgnummers zijn de volgnummers van de games die er al zijn.
+ * Geeft null als het maximum (MAX_GAMES_PER_RESERVERING) al bereikt is.
+ */
+function gamesVolgendeVolgnummer(array $volgnummers): ?int
+{
+    if (count($volgnummers) >= MAX_GAMES_PER_RESERVERING) {
+        return null;
+    }
+    return $volgnummers === [] ? 1 : max(array_map('intval', $volgnummers)) + 1;
+}
+
+/**
+ * Nieuwe volgnummers na het verwijderen van een game, zodat de games weer 1, 2, 3 ... heten
+ * (zonder database, getest). $games op volgorde van volgnummer. Geeft alleen de games die
+ * een ander nummer krijgen: [game_id => nieuw volgnummer].
+ */
+function gamesHernummer(array $games): array
+{
+    $wijzigingen = [];
+    $nummer = 1;
+    foreach ($games as $game) {
+        if ((int) $game['volgnummer'] !== $nummer) {
+            $wijzigingen[(int) $game['id']] = $nummer;
+        }
+        $nummer++;
+    }
+    return $wijzigingen;
+}
+
+/** Voegt een game toe. Geeft het nieuwe volgnummer, of null als er al het maximum aan games is. */
+function gamesVoegGameToe(PDO $pdo, int $reserveringId): ?int
+{
+    $volgnummer = gamesVolgendeVolgnummer(array_column(gamesGames($pdo, $reserveringId), 'volgnummer'));
+    if ($volgnummer === null) {
+        return null;
+    }
+    $stmt = $pdo->prepare('INSERT INTO games (reservering_id, volgnummer) VALUES (?, ?)');
+    $stmt->execute([$reserveringId, $volgnummer]);
+    return $volgnummer;
+}
+
+/**
+ * Verwijdert een game van deze reservering; de scores gaan mee (ON DELETE CASCADE).
+ * Daarna worden de overige games opnieuw genummerd. Alles in één transactie.
+ * Geeft false als de game niet bij deze reservering hoort.
+ */
+function gamesVerwijderGame(PDO $pdo, int $reserveringId, int $gameId): bool
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('DELETE FROM games WHERE id = ? AND reservering_id = ?');
+        $stmt->execute([$gameId, $reserveringId]);
+        if ($stmt->rowCount() === 0) {
+            $pdo->rollBack();
+            return false;
+        }
+        // Van laag naar hoog: dan is het nieuwe nummer altijd vrij (UNIQUE-sleutel).
+        $hernummer = $pdo->prepare('UPDATE games SET volgnummer = ? WHERE id = ? AND reservering_id = ?');
+        foreach (gamesHernummer(gamesGames($pdo, $reserveringId)) as $id => $nummer) {
+            $hernummer->execute([$nummer, $id, $reserveringId]);
+        }
+        $pdo->commit();
+        return true;
+    } catch (Throwable $fout) {
+        $pdo->rollBack();
+        throw $fout;
+    }
 }
 
 /** Alle scores van een reservering als [game_id][speler_id] => punten. */
@@ -201,4 +299,121 @@ function gamesSpelerStatistiek(array $scores, array $spelerIds): array
         ];
     }
     return $statistiek;
+}
+
+// --- Eis 10: grafiek per baan ------------------------------------------------
+
+/** Gemiddelde score, afgerond op een heel getal. Geeft null als er nog geen scores zijn. */
+function gamesGemiddelde(int $totaal, int $aantal): ?int
+{
+    return $aantal === 0 ? null : (int) round($totaal / $aantal);
+}
+
+/**
+ * De gemiddelde score per baan, voor alle banen (ook banen zonder scores).
+ * Een klant ziet alleen de scores van zijn eigen reserveringen, een medewerker alle scores.
+ * Geeft per baan ['baan' => nummer, 'totaal' => som, 'aantal' => aantal scores].
+ */
+function gamesScoresPerBaan(PDO $pdo, array $gebruiker): array
+{
+    // Het klantfilter staat in de ON, zodat banen zonder scores toch in de lijst blijven.
+    $sql = 'SELECT b.nummer AS baan, COALESCE(SUM(sc.punten), 0) AS totaal, COUNT(sc.punten) AS aantal
+            FROM banen b
+            LEFT JOIN reserveringen r ON r.baan_id = b.id' . ($gebruiker['rol'] === 'klant' ? ' AND r.klant_id = ?' : '') . '
+            LEFT JOIN games ga ON ga.reservering_id = r.id
+            LEFT JOIN scores sc ON sc.game_id = ga.id
+            GROUP BY b.id, b.nummer
+            ORDER BY b.nummer';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($gebruiker['rol'] === 'klant' ? [$gebruiker['id']] : []);
+    return $stmt->fetchAll();
+}
+
+/** Rijen voor de grafiek op het overzicht: één staaf per baan met de gemiddelde score. */
+function gamesGrafiekBanen(array $perBaan): array
+{
+    $rijen = [];
+    foreach ($perBaan as $baan) {
+        $aantal = (int) $baan['aantal'];
+        $rijen[] = [
+            'label'  => 'Baan ' . (int) $baan['baan'],
+            'waarde' => gamesGemiddelde((int) $baan['totaal'], $aantal),
+            'extra'  => $aantal . ($aantal === 1 ? ' score' : ' scores'),
+        ];
+    }
+    return $rijen;
+}
+
+/** Rijen voor de grafiek bij één reservering (één baan): één staaf per speler met zijn gemiddelde. */
+function gamesGrafiekSpelers(array $spelers, array $statistiek): array
+{
+    $rijen = [];
+    foreach ($spelers as $speler) {
+        $st = $statistiek[(int) $speler['id']] ?? ['totaal' => 0, 'aantal' => 0];
+        $rijen[] = [
+            'label'  => $speler['naam'],
+            'waarde' => gamesGemiddelde((int) $st['totaal'], (int) $st['aantal']),
+            'extra'  => $st['aantal'] . ($st['aantal'] === 1 ? ' game' : ' games'),
+        ];
+    }
+    return $rijen;
+}
+
+/**
+ * Tekent een liggende staafgrafiek als SVG (zonder JavaScript en zonder inline style, past bij de CSP).
+ * De as loopt altijd van 0 tot MAX_SCORE, zodat grafieken met elkaar te vergelijken zijn.
+ * $rijen: [['label' => tekst, 'waarde' => int|null, 'extra' => tekst], ...]
+ */
+function gamesGrafiekSvg(array $rijen, string $id, string $titel): string
+{
+    $h = fn(string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+    $breedte = 360; $labelBreedte = 96; $staafRuimte = 216; $boven = 24; $rijHoogte = 30; $staafHoogte = 16;
+    $hoogte = $boven + count($rijen) * $rijHoogte + 6;
+    $svg = '<svg class="games-grafiek" viewBox="0 0 ' . $breedte . ' ' . $hoogte . '" role="img" aria-labelledby="' . $h($id) . '-titel">'
+         . '<title id="' . $h($id) . '-titel">' . $h($titel) . '</title>';
+    // rasterlijnen en getallen langs de as: 0, 100, 200, 300
+    for ($stap = 0; $stap <= MAX_SCORE; $stap += 100) {
+        $x = $labelBreedte + (int) round($stap / MAX_SCORE * $staafRuimte);
+        $svg .= '<line class="games-grafiek-raster" x1="' . $x . '" y1="' . ($boven - 6) . '" x2="' . $x . '" y2="' . ($hoogte - 4) . '"/>'
+              . '<text class="games-grafiek-as" x="' . $x . '" y="14" text-anchor="middle">' . $stap . '</text>';
+    }
+    foreach ($rijen as $i => $rij) {
+        $y = $boven + $i * $rijHoogte + (int) (($rijHoogte - $staafHoogte) / 2);
+        $midden = $y + (int) ($staafHoogte / 2) + 5;
+        $label = mb_strlen($rij['label']) > 11 ? mb_substr($rij['label'], 0, 10) . '…' : $rij['label'];
+        $tip = $rij['label'] . ': ' . ($rij['waarde'] === null ? 'nog geen scores' : 'gemiddeld ' . $rij['waarde'] . ' (' . $rij['extra'] . ')');
+        $svg .= '<g class="games-grafiek-rij"><title>' . $h($tip) . '</title>'
+              . '<text class="games-grafiek-label" x="' . ($labelBreedte - 10) . '" y="' . $midden . '" text-anchor="end">' . $h($label) . '</text>';
+        if ($rij['waarde'] === null) {
+            $svg .= '<text class="games-grafiek-leeg" x="' . ($labelBreedte + 6) . '" y="' . $midden . '">nog geen scores</text>';
+        } else {
+            $lengte = max(4, (int) round(min($rij['waarde'], MAX_SCORE) / MAX_SCORE * $staafRuimte));
+            $svg .= '<rect class="games-grafiek-staaf" x="' . $labelBreedte . '" y="' . $y . '" width="' . $lengte . '" height="' . $staafHoogte . '" rx="4"/>'
+                  . '<text class="games-grafiek-waarde" x="' . ($labelBreedte + $lengte + 6) . '" y="' . $midden . '">' . (int) $rij['waarde'] . '</text>';
+        }
+        $svg .= '</g>';
+    }
+    return $svg . '</svg>';
+}
+
+/**
+ * Het blok met de grafiek, plus dezelfde gegevens als tabel (voor schermlezers en wie liever getallen leest).
+ * Zonder scores komt er alleen een korte uitleg in plaats van een lege grafiek.
+ */
+function gamesGrafiekSectie(array $rijen, string $id, string $titel, bool $heeftScores): string
+{
+    $h = fn(string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+    $html = '<section class="kaart-formulier games-grafiek-blok" id="' . $h($id) . '"><h2>' . $h($titel) . '</h2>';
+    if (!$heeftScores) {
+        return $html . '<p>Er zijn nog geen scores, dus er is nog geen grafiek. Vul eerst scores in.</p></section>';
+    }
+    $html .= '<p class="hulp">Elke staaf is de gemiddelde score per game (0 tot en met ' . MAX_SCORE . ').</p>'
+           . gamesGrafiekSvg($rijen, $id, $titel)
+           . '<details class="games-grafiek-tabel"><summary>Bekijk als tabel</summary><div class="tabel-wrap">'
+           . '<table class="tabel tabel-gestreept"><thead><tr><th scope="col">Naam</th><th scope="col" class="getal">Gemiddelde</th><th scope="col" class="getal">Aantal</th></tr></thead><tbody>';
+    foreach ($rijen as $rij) {
+        $html .= '<tr><th scope="row">' . $h($rij['label']) . '</th><td class="getal">'
+               . ($rij['waarde'] === null ? '&ndash;' : (int) $rij['waarde']) . '</td><td class="getal">' . $h($rij['extra']) . '</td></tr>';
+    }
+    return $html . '</tbody></table></div></details></section>';
 }

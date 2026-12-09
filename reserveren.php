@@ -6,8 +6,9 @@ require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'klant');
 require_once __DIR__ . '/includes/medewerker_functies.php';
 require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';
+require_once __DIR__ . '/includes/klant_functies.php';
 $paginaTitel = 'Baan reserveren';
-$extraCss = ['css/medewerker.css'];
+$extraCss = ['css/medewerker.css', 'css/klant.css'];
 $extraJs = ['js/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
 $mailStatus = null;
 $mailStatusBekend = false;
@@ -65,69 +66,28 @@ $w = [
     'kinderpartij' => '', 'vrijgezellenfeest' => '', 'opmerking' => '',
 ];
 $fouten = [];
-$waarschuwingen = [];
-$samenvatting = null;
+
+// "Terug en aanpassen" vanaf de controlepagina: de eerder ingevulde waarden terugzetten.
+if ($klaar === null && !isPost() && getWaarde('aanpassen') === '1') {
+    $concept = klantLeesConcept((int) $gebruiker['id']);
+    if ($concept !== null) {
+        $w = $concept;
+    }
+}
 
 if ($klaar === null && isPost()) {
     controleerCsrf();
-    foreach (array_keys($w) as $veld) {
-        $w[$veld] = postWaarde($veld);
-    }
-    $w['baan'] = '0';   // nooit een baan uit het formulier overnemen
-    $actie = postWaarde('actie') === 'opslaan' ? 'opslaan' : 'controleren';
-
-    $fouten = medewerkerValideerContact('account', ['klant_id' => (string) $gebruiker['id'], 'klant_telefoon' => $w['klant_telefoon']])
-        + medewerkerValideerReservering($w);
-
+    $w = klantConceptWaarden($_POST);   // alleen bekende velden; baan en prijs komen nooit uit het formulier
+    $fouten = klantValideerConcept($pdo, (int) $gebruiker['id'], $w);
     if (!$fouten) {
-        $start = (int) $w['start_uur'];
-        $uren = (int) $w['uren'];
-        $alleenHekjes = $w['alleen_hekjes'] === '1';
-        $vrijeBanen = medewerkerBeschikbareBanen($pdo, $w['datum'], $start, $uren, $alleenHekjes);
-        if (!$vrijeBanen) {
-            $fouten['starttijd'] = 'Op dit tijdstip is geen baan meer vrij. Kies een andere tijd of dag.';
-        }
-        if (!$fouten && (int) $w['kinderen'] > 0) {
-            $waarschuwingen[] = 'Er spelen kinderen mee: we zetten jullie zo mogelijk op een baan met hekjes.';
-        }
-        if (!$fouten && $actie === 'controleren') {
-            $samenvatting = true;
-        }
-    }
-
-    if (!$fouten && $actie === 'opslaan') {
-        $gegevens = medewerkerContactGegevens('account', ['klant_id' => (string) $gebruiker['id'], 'klant_telefoon' => $w['klant_telefoon']]) + [
-            'baan_nummer' => 0, 'alleen_hekjes' => $w['alleen_hekjes'] === '1',
-            'datum' => $w['datum'], 'start_uur' => (int) $w['start_uur'], 'uren' => (int) $w['uren'],
-            'volwassenen' => (int) $w['volwassenen'], 'kinderen' => (int) $w['kinderen'],
-            'snackpakket' => $w['snackpakket'], 'kinderpartij' => $w['kinderpartij'] === '1',
-            'vrijgezellenfeest' => $w['vrijgezellenfeest'] === '1', 'opmerking' => $w['opmerking'],
-            'gemaakt_door' => (int) $gebruiker['id'],
-        ];
-        try {
-            $nieuwId = medewerkerMaakReservering($pdo, $gegevens);
-        } catch (BaanBezetException $e) {
-            $fouten['starttijd'] = 'Net voordat je bevestigde is de laatste baan op dit tijdstip bezet geraakt. Kies een andere tijd.';
-            $nieuwId = null;
-        }
-        if ($nieuwId !== null) {
-            $r = medewerkerReserveringMetId($pdo, $nieuwId);
-            try {
-                $mailVerzonden = verstuurMail($pdo, $klant['email'], 'Bevestiging van je reservering',
-                    medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r),
-                    $nieuwId,
-                    medewerkerBevestigingsHtml($klant['voornaam'] . ' ' . $klant['achternaam'], $r));
-            } catch (Throwable) {
-                error_log('Bevestigingsmail kon niet worden verwerkt.');
-            }
-            stuurDoor('reserveren.php?klaar=' . $nieuwId);
-        }
+        klantBewaarConcept((int) $gebruiker['id'], $w);
+        stuurDoor('reserveren_controleren.php');
     }
 }
 
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="container pagina">
+<div class="container pagina reservering-pagina">
 <?php if ($klaar !== null): $tot = $klaar['start_uur'] + $klaar['uren']; ?>
     <h1>Gelukt, je baan is gereserveerd</h1>
     <section class="samenvatting res-samenvatting" aria-label="Je reservering">
@@ -163,9 +123,7 @@ require __DIR__ . '/includes/header.php';
     </p>
 <?php else: ?>
     <h1>Baan reserveren</h1>
-    <p class="hulp">Kies een dag en tijd. Wij zoeken een vrije baan voor je.</p>
 <?php if ($fouten) { echo meldingHtml('fout', 'Er klopt iets niet. Kijk bij de rode meldingen hieronder.'); } ?>
-<?php foreach ($waarschuwingen as $tekst) { echo meldingHtml('waarschuwing', $tekst); } ?>
 
     <form class="formulier nieuwe-reservering" method="post" action="reserveren.php" novalidate>
         <?= csrfVeld() ?>
@@ -176,30 +134,10 @@ require __DIR__ . '/includes/header.php';
 
         <fieldset class="res-deel">
             <legend>2. Bereikbaar op</legend>
-            <p class="hulp">We bellen of mailen je op de gegevens van je account.</p>
 <?php toonVeld('klant_telefoon', 'Ander telefoonnummer voor deze reservering (niet verplicht)', 'tel', $w['klant_telefoon'], $fouten, 'maxlength="25" inputmode="tel" autocomplete="tel"'); ?>
         </fieldset>
 
-        <fieldset class="res-deel">
-            <legend>3. Controleren</legend>
-            <button class="knop knop-secundair knop-blok" type="submit" name="actie" value="controleren">Controleren en prijs tonen</button>
-<?php if ($samenvatting !== null): $start = (int) $w['start_uur']; $uren = (int) $w['uren']; ?>
-            <section class="samenvatting res-samenvatting" aria-label="Samenvatting van je reservering">
-                <p class="samenvatting-regel"><span>Dag</span> <strong><?= e(dagNaam($w['datum'])) ?> <?= e(formatDatum($w['datum'])) ?></strong></p>
-                <p class="samenvatting-regel"><span>Tijd</span> <strong><?= e(formatTijd($start)) ?> tot <?= e(formatTijd($start + $uren)) ?></strong></p>
-                <p class="samenvatting-regel"><span>Gasten</span> <strong><?= e($w['volwassenen']) ?> volw., <?= e($w['kinderen']) ?> kind.</strong></p>
-                <p class="samenvatting-regel"><span>Snackpakket</span> <strong><?= e(SNACKPAKKETTEN[$w['snackpakket']]) ?></strong></p>
-<?php for ($u = $start; $u < $start + $uren; $u++): ?>
-                <p class="samenvatting-regel"><span>Tarief <?= e(formatTijd($u)) ?> tot <?= e(formatTijd($u + 1)) ?></span> <strong><?= e(formatEuro(tariefVoorUur($w['datum'], $u))) ?></strong></p>
-<?php endfor; ?>
-                <p class="samenvatting-regel samenvatting-totaal"><span>Totaalprijs</span> <strong><?= e(formatEuro(berekenPrijs($w['datum'], $start, $uren))) ?></strong></p>
-<?php if (heeftMagicBowlen($w['datum'], $start, $uren)): ?>
-                <p class="res-magic">Let op: vanaf 22:00 is het magic bowlen.</p>
-<?php endif; ?>
-                <button class="knop knop-geel knop-blok" type="submit" name="actie" value="opslaan">Bevestigen en reserveren</button>
-            </section>
-<?php endif; ?>
-        </fieldset>
+        <button class="knop knop-primair knop-blok" type="submit">Verder naar controleren</button>
     </form>
 <?php endif; ?>
 </div>
