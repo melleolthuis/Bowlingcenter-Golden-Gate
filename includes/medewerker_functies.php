@@ -371,15 +371,21 @@ function medewerkerValideerReservering(array $invoer, ?int $nu = null): array
 function medewerkerBevestigingsTekst(string $naam, array $r): string
 {
     $tot = $r['start_uur'] + $r['uren'];
-    return "Beste $naam,\n\n"
+    $tekst = "Beste $naam,\n\n"
         . "Je reservering bij " . SITE_NAAM . " is gemaakt.\n\n"
+        . 'Reserveringsnummer: #' . $r['id'] . "\n"
         . 'Datum: ' . dagNaam($r['datum']) . ' ' . formatDatum($r['datum']) . "\n"
         . 'Tijd: ' . formatTijd($r['start_uur']) . ' tot ' . formatTijd($tot) . "\n"
         . 'Baan: ' . $r['baan_nummer'] . "\n"
         . 'Gasten: ' . $r['volwassenen'] . ' volwassenen, ' . $r['kinderen'] . " kinderen\n"
         . 'Snackpakket: ' . SNACKPAKKETTEN[$r['snackpakket']] . "\n"
-        . 'Totaalprijs: ' . formatEuro($r['prijs']) . "\n\n"
-        . "Tot ziens!\n" . SITE_NAAM;
+        . 'Kinderpartij: ' . ($r['kinderpartij'] ? 'ja' : 'nee') . "\n"
+        . 'Vrijgezellenfeest: ' . ($r['vrijgezellenfeest'] ? 'ja' : 'nee') . "\n"
+        . 'Totaalprijs: ' . formatEuro((float) $r['prijs']) . "\n";
+    if (!empty($r['opmerking'])) {
+        $tekst .= 'Opmerking: ' . $r['opmerking'] . "\n";
+    }
+    return $tekst . "\nTot ziens!\n" . SITE_NAAM;
 }
 
 // ---------------------------------------------------------------------------
@@ -658,7 +664,7 @@ function medewerkerZoekReserveringen(PDO $pdo, array $filter, int $pagina = 1): 
  * daarna pas de reserveringen lezen. Verschil: de reservering negeert zichzelf bij de overlapcontrole ($negeerId),
  * anders botst 15-17 met zijn eigen oude slot 14-16.
  */
-function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
+function medewerkerWijzigReservering(PDO $pdo, int $id, array $g, ?int $klantId = null, ?int $nu = null): bool|array
 {
     $eigenTransactie = !$pdo->inTransaction();
     if ($eigenTransactie) {
@@ -680,7 +686,11 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
             $fouten['baan'] = 'Deze baan bestaat niet.';
         } elseif (!$huidig) {
             $fouten['reservering'] = 'Deze reservering bestaat niet (meer).';
-        } elseif (!medewerkerMagBewerken($huidig)) {
+        } elseif ($klantId !== null && (int) $huidig['klant_id'] !== $klantId) {
+            $fouten['reservering'] = 'Deze reservering is niet gevonden.';
+        } elseif ($klantId !== null && !klantMagWijzigen($huidig['datum'], (int) $huidig['start_uur'], $nu)) {
+            $fouten['reservering'] = 'Je kunt deze reservering alleen tot 24 uur voor aanvang wijzigen.';
+        } elseif (!medewerkerMagBewerken($huidig, $nu)) {
             $fouten['reservering'] = 'Deze reservering is geannuleerd of al begonnen en kan niet meer worden gewijzigd.';
         } else {
             // 3. Overlapcontrole op de gekozen baan, de reservering zelf telt niet mee
@@ -698,17 +708,21 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
 
         // 4. Opslaan. De prijs rekent de server opnieuw uit (het tijdslot kan veranderd zijn).
         $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
-        $stmt = $pdo->prepare(
-            "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
-                 volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
-             WHERE id = ? AND status = 'actief'"
-        );
-        $stmt->execute([
+        $sql = "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
+                volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
+                WHERE id = ? AND status = 'actief'";
+        $waarden = [
             $g['gast_naam'], $g['gast_email'], $g['gast_telefoon'], $baanId, $g['datum'], $g['start_uur'], $g['uren'],
             $g['volwassenen'], $g['kinderen'], $g['snackpakket'],
             empty($g['kinderpartij']) ? 0 : 1, empty($g['vrijgezellenfeest']) ? 0 : 1,
             ($g['opmerking'] ?? '') === '' ? null : $g['opmerking'], $prijs, $id,
-        ]);
+        ];
+        if ($klantId !== null) {
+            $sql .= ' AND klant_id = ?';
+            $waarden[] = $klantId;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($waarden);
         if ($eigenTransactie) {
             $pdo->commit();
         }
