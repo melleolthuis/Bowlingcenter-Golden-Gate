@@ -74,6 +74,8 @@ if ($controle['fouten']) {
 $klant = $controle['klant'];
 $vrijeNummers = $controle['vrijeNummers'];
 $waarschuwingen = medewerkerConceptWaarschuwingen(medewerkerAlleBanen($pdo), $w);
+$heeftMailOntvanger = ($klant !== null && $klant['email'] !== '') || $w['gast_email'] !== '';
+$mailConfiguratieBericht = $heeftMailOntvanger ? mailConfiguratieMelding(mailInstellingen()) : null;
 $start = (int) $w['start_uur'];
 $uren = (int) $w['uren'];
 
@@ -82,6 +84,7 @@ require __DIR__ . '/includes/header.php';
 <div class="container pagina controle-pagina">
     <h1>Controleer de reservering</h1>
 <?php foreach ($waarschuwingen as $tekst) { echo meldingHtml('waarschuwing', $tekst); } ?>
+<?php if ($mailConfiguratieBericht !== null) { echo meldingHtml('waarschuwing', $mailConfiguratieBericht . ' De reservering kan nog steeds worden opgeslagen.'); } ?>
     <section class="samenvatting res-samenvatting" aria-label="Samenvatting van de reservering">
         <p class="samenvatting-regel"><span>Klant</span> <strong><?= e($klant ? $klant['voornaam'] . ' ' . $klant['achternaam'] : medewerkerSchoonNaam($w['gast_naam'])) ?></strong></p>
 <?php if ($klant): ?>
