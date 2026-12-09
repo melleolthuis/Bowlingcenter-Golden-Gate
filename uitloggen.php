@@ -6,5 +6,4 @@ if (!isPost()) {
 controleerCsrf();
 logUit();
 session_start();                       // nieuwe, lege sessie voor de afmelding
-zetMelding('succes', 'Je bent uitgelogd.');
 stuurDoor('index.php');
