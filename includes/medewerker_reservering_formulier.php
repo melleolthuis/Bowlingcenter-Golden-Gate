@@ -61,9 +61,8 @@ toonVeld('volwassenen', 'Volwassenen', 'number', $w['volwassenen'], $fouten, 'mi
 toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max="20" inputmode="numeric"');
 ?>
             </div>
-            <p class="hulp">Maximaal 8 volwassenen per baan. Met kinderen: maximaal 6 volwassenen en 4 kinderen.</p>
 
-            <!-- Snackpakket: drie keuzes naast elkaar (korte namen, de legenda legt uit waar het over gaat) -->
+            <!-- Snackpakket: drie keuzes naast elkaar -->
             <div class="veld<?= isset($fouten['snackpakket']) ? ' veld-met-fout' : '' ?>">
                 <span class="label">Snackpakket</span>
                 <div class="res-drie">
@@ -80,16 +79,15 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
                 <span class="label">Feest (niet verplicht)</span>
                 <div class="res-twee">
                     <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="kinderpartij" value="1"<?= gekozen($w['kinderpartij'], '1', ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><strong>Kinderpartij</strong><small>Chips, cola en een verrassing</small></span></label>
+                        <span class="keuzekaart-inhoud"><strong>Kinderpartij</strong></span></label>
                     <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="vrijgezellenfeest" value="1"<?= gekozen($w['vrijgezellenfeest'], '1', ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><strong>Vrijgezellenfeest</strong><small>Voor de groep van de bruid of bruidegom</small></span></label>
+                        <span class="keuzekaart-inhoud"><strong>Vrijgezellenfeest</strong></span></label>
                 </div>
-                <p class="hulp">Je kunt één feest kiezen. Klik je op het andere feest, dan vervalt de eerste keuze.</p>
                 <?= veldFout($fouten, 'feest') ?>
             </div>
 
             <div class="veld<?= isset($fouten['opmerking']) ? ' veld-met-fout' : '' ?>">
-                <label for="opmerking">Opmerking (niet verplicht, maximaal 500 tekens)</label>
+                <label for="opmerking">Opmerking (niet verplicht)</label>
                 <textarea id="opmerking" name="opmerking" maxlength="500" rows="3"><?= e($w['opmerking']) ?></textarea>
                 <?= veldFout($fouten, 'opmerking') ?>
             </div>
