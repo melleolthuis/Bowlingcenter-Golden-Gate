@@ -117,7 +117,8 @@ if (isPost()) {
                         $mailAan,
                         'Bevestiging van je reservering',
                         medewerkerBevestigingsTekst($naam, $r),
-                        $nieuwId
+                        $nieuwId,
+                        medewerkerBevestigingsHtml($naam, $r)
                     );
                     zetMelding(
                         $mailVerzonden ? 'succes' : 'waarschuwing',

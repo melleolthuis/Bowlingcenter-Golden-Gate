@@ -148,12 +148,12 @@ function controleerCsrf(): void
 function mailInstellingen(): array
 {
     $instellingen = [
-        'host' => getenv('SMTP_HOST') ?: '',
-        'port' => (int) (getenv('SMTP_PORT') ?: 1025),
+        'host' => getenv('SMTP_HOST') ?: 'smtp.gmail.com',
+        'port' => (int) (getenv('SMTP_PORT') ?: 587),
         'username' => getenv('SMTP_USER') ?: '',
         'password' => getenv('SMTP_PASS') ?: '',
-        'encryption' => getenv('SMTP_ENCRYPTION') ?: '',
-        'from_email' => getenv('MAIL_FROM') ?: 'no-reply@goldengate.test',
+        'encryption' => getenv('SMTP_ENCRYPTION') ?: 'tls',
+        'from_email' => getenv('MAIL_FROM') ?: '',
         'from_name' => getenv('MAIL_FROM_NAME') ?: SITE_NAAM,
     ];
     $lokaalBestand = __DIR__ . '/mail_config.local.php';
@@ -164,10 +164,20 @@ function mailInstellingen(): array
         }
         $instellingen = array_replace($instellingen, $lokaal);
     }
+    $instellingen['username'] = trim((string) $instellingen['username']);
+    $instellingen['password'] = preg_replace('/\s+/', '', (string) $instellingen['password']);
+    $instellingen['from_email'] = trim((string) $instellingen['from_email']);
     return $instellingen;
 }
 
-function verstuurMail(PDO $pdo, string $aan, string $onderwerp, string $tekst, ?int $reserveringId = null): bool
+function verstuurMail(
+    PDO $pdo,
+    string $aan,
+    string $onderwerp,
+    string $tekst,
+    ?int $reserveringId = null,
+    ?string $html = null
+): bool
 {
     if ($pdo->inTransaction()) {
         throw new LogicException('Verstuur e-mail nadat de reserveringstransactie is afgerond.');
@@ -212,10 +222,17 @@ function verstuurMail(PDO $pdo, string $aan, string $onderwerp, string $tekst, ?
 
     try {
         $instellingen = mailInstellingen();
-        if ($instellingen['host'] === '' || !filter_var($instellingen['from_email'], FILTER_VALIDATE_EMAIL)) {
-            throw new RuntimeException('SMTP is niet ingesteld.');
+        if (
+            $instellingen['host'] === ''
+            || $instellingen['username'] === ''
+            || $instellingen['password'] === ''
+            || !filter_var($instellingen['from_email'], FILTER_VALIDATE_EMAIL)
+            || (int) $instellingen['port'] < 1
+            || (int) $instellingen['port'] > 65535
+        ) {
+            throw new RuntimeException('De SMTP-instellingen zijn niet volledig.');
         }
-        if (!in_array($instellingen['encryption'], ['', 'tls', 'ssl'], true)) {
+        if (!in_array($instellingen['encryption'], ['tls', 'ssl'], true)) {
             throw new RuntimeException('De SMTP-versleuteling is ongeldig.');
         }
         require_once __DIR__ . '/../vendor/autoload.php';
@@ -225,28 +242,36 @@ function verstuurMail(PDO $pdo, string $aan, string $onderwerp, string $tekst, ?
         $mail->Host = $instellingen['host'];
         $mail->Port = (int) $instellingen['port'];
         $mail->Timeout = 10;
-        $mail->SMTPAuth = $instellingen['username'] !== '' || $instellingen['password'] !== '';
+        $mail->SMTPAuth = true;
         $mail->Username = $instellingen['username'];
         $mail->Password = $instellingen['password'];
-        if ($instellingen['encryption'] !== '') {
-            $mail->SMTPSecure = $instellingen['encryption'];
-        }
+        $mail->SMTPSecure = $instellingen['encryption'];
         $mail->CharSet = 'UTF-8';
         $mail->setFrom($instellingen['from_email'], $instellingen['from_name']);
         $mail->addAddress($aan);
         $mail->Subject = $onderwerp;
-        $mail->Body = $tekst;
+        $mail->isHTML($html !== null);
+        $mail->Body = $html ?? $tekst;
+        $mail->AltBody = $tekst;
+        if ($html !== null) {
+            $logo = __DIR__ . '/../img/logo-email.png';
+            $mail->addEmbeddedImage($logo, 'golden-gate-logo', 'golden-gate-logo.png', 'base64', 'image/png');
+        }
         $mail->send();
     } catch (Throwable $fout) {
+        $foutmelding = stripos($fout->getMessage(), 'authenticat') !== false
+            || stripos($fout->getMessage(), 'badcredentials') !== false
+            ? 'Gmail heeft de SMTP-aanmelding geweigerd. Controleer het Gmail-adres en app-wachtwoord.'
+            : 'SMTP-verzending mislukt. Controleer de host, poort, TLS-instelling en verbinding.';
         try {
             $stmt = $pdo->prepare(
-                "UPDATE uitgaande_mail SET status = 'mislukt', foutmelding = 'Verzenden is mislukt.' WHERE id = ?"
+                "UPDATE uitgaande_mail SET status = 'mislukt', foutmelding = ? WHERE id = ?"
             );
-            $stmt->execute([$mailId]);
+            $stmt->execute([$foutmelding, $mailId]);
         } catch (Throwable) {
             error_log('Status van mislukte e-mail kon niet worden bijgewerkt (mail-id ' . $mailId . ').');
         }
-        error_log('Uitgaande e-mail kon niet worden verzonden (mail-id ' . $mailId . ').');
+        error_log('Uitgaande e-mail kon niet worden verzonden: ' . $foutmelding . ' (mail-id ' . $mailId . ').');
         return false;
     }
 
