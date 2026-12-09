@@ -71,7 +71,7 @@ function toonFoutpagina(int $code): void
     echo '<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . e($titel . ' - ' . $naam) . '</title>'
-        . '<link rel="stylesheet" href="css/style.css"></head><body><main class="container fout-pagina">'
+        . '<link rel="icon" type="image/svg+xml" href="img/logo-icoon.svg"><link rel="stylesheet" href="css/style.css"></head><body><main class="container fout-pagina">'
         . '<p class="eyebrow">Fout ' . $code . '</p><h1>' . e($titel) . '</h1><p>' . e($tekst) . '</p>'
         . '<p><a class="knop knop-primair" href="index.php">Naar de homepage</a></p></main></body></html>';
     exit;
