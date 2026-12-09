@@ -167,7 +167,28 @@ function mailInstellingen(): array
     $instellingen['username'] = trim((string) $instellingen['username']);
     $instellingen['password'] = preg_replace('/\s+/', '', (string) $instellingen['password']);
     $instellingen['from_email'] = trim((string) $instellingen['from_email']);
+    if ($instellingen['from_email'] === '') {
+        $instellingen['from_email'] = $instellingen['username'];
+    }
     return $instellingen;
+}
+
+/** Geef alleen een veilige melding terug; deel nooit SMTP-waarden met de pagina. */
+function mailConfiguratieMelding(array $instellingen): ?string
+{
+    if ($instellingen['username'] === '' || $instellingen['password'] === '') {
+        return 'Gmail SMTP is niet ingesteld. Maak includes/mail_config.local.php aan vanuit het voorbeeldbestand en vul het Gmail-adres en app-wachtwoord in.';
+    }
+    if (
+        $instellingen['host'] === ''
+        || !filter_var($instellingen['from_email'], FILTER_VALIDATE_EMAIL)
+        || (int) $instellingen['port'] < 1
+        || (int) $instellingen['port'] > 65535
+        || !in_array($instellingen['encryption'], ['tls', 'ssl'], true)
+    ) {
+        return 'De SMTP-configuratie is onvolledig of ongeldig. Controleer includes/mail_config.local.php.';
+    }
+    return null;
 }
 
 function verstuurMail(
@@ -222,18 +243,9 @@ function verstuurMail(
 
     try {
         $instellingen = mailInstellingen();
-        if (
-            $instellingen['host'] === ''
-            || $instellingen['username'] === ''
-            || $instellingen['password'] === ''
-            || !filter_var($instellingen['from_email'], FILTER_VALIDATE_EMAIL)
-            || (int) $instellingen['port'] < 1
-            || (int) $instellingen['port'] > 65535
-        ) {
-            throw new RuntimeException('De SMTP-instellingen zijn niet volledig.');
-        }
-        if (!in_array($instellingen['encryption'], ['tls', 'ssl'], true)) {
-            throw new RuntimeException('De SMTP-versleuteling is ongeldig.');
+        $configuratieMelding = mailConfiguratieMelding($instellingen);
+        if ($configuratieMelding !== null) {
+            throw new RuntimeException('MAIL_CONFIG:' . $configuratieMelding);
         }
         require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -259,10 +271,12 @@ function verstuurMail(
         }
         $mail->send();
     } catch (Throwable $fout) {
-        $foutmelding = stripos($fout->getMessage(), 'authenticat') !== false
-            || stripos($fout->getMessage(), 'badcredentials') !== false
-            ? 'Gmail heeft de SMTP-aanmelding geweigerd. Controleer het Gmail-adres en app-wachtwoord.'
-            : 'SMTP-verzending mislukt. Controleer de host, poort, TLS-instelling en verbinding.';
+        $foutmelding = str_starts_with($fout->getMessage(), 'MAIL_CONFIG:')
+            ? substr($fout->getMessage(), strlen('MAIL_CONFIG:'))
+            : (stripos($fout->getMessage(), 'authenticat') !== false
+                || stripos($fout->getMessage(), 'badcredentials') !== false
+                ? 'Gmail heeft de SMTP-aanmelding geweigerd. Controleer het Gmail-adres en app-wachtwoord.'
+                : 'SMTP-verzending mislukt. Controleer de host, poort, TLS-instelling en verbinding.');
         try {
             $stmt = $pdo->prepare(
                 "UPDATE uitgaande_mail SET status = 'mislukt', foutmelding = ? WHERE id = ?"
