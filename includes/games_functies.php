@@ -68,15 +68,16 @@ function gamesSpelers(PDO $pdo, int $reserveringId): array
  */
 function gamesValideerSpelerNaam(string $naam, array $bestaandeNamen): ?string
 {
+    // Eerst de grens: bij een volle lijst maakt de naam niet meer uit.
+    if (count($bestaandeNamen) >= MAX_SPELERS_PER_RESERVERING) {
+        return 'Het maximaal aantal spelers is ' . MAX_SPELERS_PER_RESERVERING . '. Verwijder eerst een speler om een nieuwe toe te voegen.';
+    }
     $lengte = mb_strlen($naam);
     if ($lengte < 1) {
         return 'Vul de naam van de speler in.';
     }
     if ($lengte > GAMES_MAX_NAAM_LENGTE) {
         return 'De naam mag maximaal ' . GAMES_MAX_NAAM_LENGTE . ' tekens hebben.';
-    }
-    if (count($bestaandeNamen) >= MAX_SPELERS_PER_RESERVERING) {
-        return 'Er kunnen maximaal ' . MAX_SPELERS_PER_RESERVERING . ' spelers bij een reservering.';
     }
     foreach ($bestaandeNamen as $bestaand) {
         if (mb_strtolower($bestaand) === mb_strtolower($naam)) {
