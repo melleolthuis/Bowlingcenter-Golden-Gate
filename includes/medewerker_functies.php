@@ -805,6 +805,23 @@ function medewerkerConceptWaarden(array $invoer): array
     return $w;
 }
 
+/**
+ * Is "alleen hekjes" aangevinkt en is er een baan zonder hekjes gekozen? Dan wordt de keuze "automatisch" (0):
+ * het systeem zoekt zelf een vrije baan met hekjes. Een gekozen baan mét hekjes blijft staan. Pure functie.
+ */
+function medewerkerPasBaanAan(array $w, array $banen): array
+{
+    $baan = (int) $w['baan'];
+    if (($w['alleen_hekjes'] ?? '') === '1' && $baan > 0) {
+        foreach ($banen as $b) {
+            if ((int) $b['nummer'] === $baan && !$b['hekjes']) {
+                $w['baan'] = '0';
+            }
+        }
+    }
+    return $w;
+}
+
 /** Zet het concept om naar de gegevens voor medewerkerMaakReservering(). Alleen na goede validatie. Pure functie. */
 function medewerkerConceptNaarGegevens(int $medewerkerId, array $w): array
 {
