@@ -57,7 +57,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina pagina-smal">
     <h1>Account aanmaken</h1>
-    <p>Met een account reserveer je sneller en beheer je je reserveringen. Heb je al een account? <a href="inloggen.php">Inloggen</a>.</p>
+    <p>Heb je al een account? <a href="inloggen.php">Inloggen</a>.</p>
     <form class="formulier" method="post" action="registreren.php" novalidate>
         <?= csrfVeld() ?>
         <?php toonVeld('voornaam', 'Voornaam', 'text', $invoer['voornaam'], $fouten, 'maxlength="50" autocomplete="given-name" required'); ?>
@@ -65,7 +65,6 @@ require __DIR__ . '/includes/header.php';
         <?php toonVeld('email', 'E-mailadres', 'email', $invoer['email'], $fouten, 'maxlength="120" autocomplete="email" required'); ?>
         <?php toonVeld('telefoon', 'Telefoonnummer (niet verplicht)', 'tel', $invoer['telefoon'], $fouten, 'maxlength="20" autocomplete="tel"'); ?>
         <?php toonVeld('wachtwoord', 'Wachtwoord', 'password', '', $fouten, 'autocomplete="new-password" required'); ?>
-        <p class="hulp">Minimaal <?= MIN_WACHTWOORD_LENGTE ?> tekens, met een kleine letter, een hoofdletter en een cijfer.</p>
         <?php toonVeld('wachtwoord2', 'Herhaal wachtwoord', 'password', '', $fouten, 'autocomplete="new-password" required'); ?>
         <p class="hulp">Zie ons <a href="privacy.php">privacystatement</a> voor wat we met je gegevens doen.</p>
         <button class="knop knop-primair" type="submit">Account aanmaken</button>

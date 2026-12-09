@@ -206,7 +206,6 @@ require __DIR__ . '/includes/header.php';
         <?= meldingHtml('fout', 'Een score is een heel getal van 0 tot en met ' . MAX_SCORE . '. Controleer de rood gemarkeerde vakken.') ?>
 <?php endif; ?>
 <?php if ($magWijzigen): ?>
-        <p class="hulp">Vul per game de score van elke speler in (0 tot en met <?= MAX_SCORE ?>). Laat een vak leeg als er geen score is; een bestaande score wis je door het vak leeg te maken.</p>
         <form method="post" action="<?= e($terugUrl) ?>#scores" novalidate>
             <?= csrfVeld() ?>
             <input type="hidden" name="actie" value="scores_opslaan">
