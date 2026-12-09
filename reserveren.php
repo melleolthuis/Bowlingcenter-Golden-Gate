@@ -9,6 +9,8 @@ require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';
 $paginaTitel = 'Baan reserveren';
 $extraCss = ['css/medewerker.css'];
 $extraJs = ['js/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
+$mailStatus = $_SESSION['reservering_mail_verzonden'] ?? false;
+unset($_SESSION['reservering_mail_verzonden']);
 
 $banen = medewerkerAlleBanen($pdo);
 $klant = medewerkerKlantMetId($pdo, (int) $gebruiker['id']);   // eigen gegevens uit de database
@@ -81,11 +83,13 @@ if ($klaar === null && isPost()) {
         if ($nieuwId !== null) {
             $r = medewerkerReserveringMetId($pdo, $nieuwId);
             try {
-                verstuurMail($pdo, $klant['email'], 'Bevestiging van je reservering',
-                    medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r));
-            } catch (Throwable $e) {
-                // een mailfout maakt de reservering niet ongedaan; niets loggen (persoonsgegevens)
+                $mailVerzonden = verstuurMail($pdo, $klant['email'], 'Bevestiging van je reservering',
+                    medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r), $nieuwId);
+            } catch (Throwable) {
+                error_log('Bevestigingsmail kon niet worden verwerkt.');
+                $mailVerzonden = false;
             }
+            $_SESSION['reservering_mail_verzonden'] = $mailVerzonden;
             stuurDoor('reserveren.php?klaar=' . $nieuwId);
         }
     }
@@ -103,7 +107,11 @@ require __DIR__ . '/includes/header.php';
         <p class="samenvatting-regel"><span>Gasten</span> <strong><?= e($klaar['volwassenen']) ?> volw., <?= e($klaar['kinderen']) ?> kind.</strong></p>
         <p class="samenvatting-regel samenvatting-totaal"><span>Totaalprijs</span> <strong><?= e(formatEuro((float) $klaar['prijs'])) ?></strong></p>
     </section>
-    <p class="hulp">Je krijgt een bevestiging per e-mail.</p>
+    <?php if ($mailStatus === true): ?>
+        <p class="melding melding-succes" role="status">De bevestiging is per e-mail verzonden.</p>
+    <?php elseif ($mailStatus === false): ?>
+        <p class="melding melding-waarschuwing" role="status">Je reservering is opgeslagen, maar de bevestigingsmail kon niet worden verzonden. Neem contact met ons op als je vragen hebt.</p>
+    <?php endif; ?>
     <p class="knoppenrij">
         <a class="knop knop-primair" href="mijn_reserveringen.php">Mijn reserveringen</a>
         <a class="knop knop-secundair" href="reserveren.php">Nog een baan reserveren</a>
