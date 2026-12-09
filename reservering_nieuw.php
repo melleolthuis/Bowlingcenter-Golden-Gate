@@ -106,17 +106,30 @@ if (isPost()) {
 
         if ($nieuwId !== null) {
             $r = medewerkerReserveringMetId($pdo, $nieuwId);
-            // Bevestigingsmail als er een e-mailadres is (gast_email of het account); een mailfout mag de reservering niet ongedaan maken
             $mailAan = $gegevens['gast_email'] ?? ($klant['email'] ?? null);
-            if ($mailAan !== null) {
+            if ($mailAan === null) {
+                zetMelding('waarschuwing', 'De reservering is opgeslagen, maar er is geen e-mailadres voor een bevestiging.');
+            } else {
                 $naam = $gegevens['gast_naam'] ?? ($klant['voornaam'] . ' ' . $klant['achternaam']);
                 try {
-                    verstuurMail($pdo, $mailAan, 'Bevestiging van je reservering', medewerkerBevestigingsTekst($naam, $r));
-                } catch (Throwable $e) {
-                    // bewust niets loggen: de mail bevat persoonsgegevens
+                    $mailVerzonden = verstuurMail(
+                        $pdo,
+                        $mailAan,
+                        'Bevestiging van je reservering',
+                        medewerkerBevestigingsTekst($naam, $r),
+                        $nieuwId
+                    );
+                    zetMelding(
+                        $mailVerzonden ? 'succes' : 'waarschuwing',
+                        $mailVerzonden
+                            ? 'De reservering is opgeslagen en de bevestigingsmail is verzonden.'
+                            : 'De reservering is opgeslagen, maar de bevestigingsmail kon niet worden verzonden.'
+                    );
+                } catch (Throwable) {
+                    error_log('Bevestigingsmail kon niet worden verwerkt.');
+                    zetMelding('waarschuwing', 'De reservering is opgeslagen, maar de bevestigingsmail kon niet worden verwerkt.');
                 }
             }
-            // Geen succesmelding: je ziet direct het detail van de nieuwe reservering
             stuurDoor('reserveringen.php?id=' . $nieuwId);
         }
     }

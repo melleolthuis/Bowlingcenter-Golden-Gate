@@ -145,10 +145,121 @@ function controleerCsrf(): void
 
 // --- Mail ------------------------------------------------------------------
 
-/** Op deze testomgeving is geen mailserver: de mail wordt in de tabel uitgaande_mail bewaard. */
-function verstuurMail(PDO $pdo, string $aan, string $onderwerp, string $tekst): void
+function mailInstellingen(): array
 {
-    $onderwerp = trim(str_replace(["\r", "\n"], ' ', $onderwerp));
-    $stmt = $pdo->prepare('INSERT INTO uitgaande_mail (aan, onderwerp, tekst) VALUES (?, ?, ?)');
-    $stmt->execute([$aan, mb_substr($onderwerp, 0, 150), $tekst]);
+    $instellingen = [
+        'host' => getenv('SMTP_HOST') ?: '',
+        'port' => (int) (getenv('SMTP_PORT') ?: 1025),
+        'username' => getenv('SMTP_USER') ?: '',
+        'password' => getenv('SMTP_PASS') ?: '',
+        'encryption' => getenv('SMTP_ENCRYPTION') ?: '',
+        'from_email' => getenv('MAIL_FROM') ?: 'no-reply@goldengate.test',
+        'from_name' => getenv('MAIL_FROM_NAME') ?: SITE_NAAM,
+    ];
+    $lokaalBestand = __DIR__ . '/mail_config.local.php';
+    if (is_file($lokaalBestand)) {
+        $lokaal = require $lokaalBestand;
+        if (!is_array($lokaal)) {
+            throw new RuntimeException('De lokale mailinstellingen zijn ongeldig.');
+        }
+        $instellingen = array_replace($instellingen, $lokaal);
+    }
+    return $instellingen;
+}
+
+function verstuurMail(PDO $pdo, string $aan, string $onderwerp, string $tekst, ?int $reserveringId = null): bool
+{
+    if ($pdo->inTransaction()) {
+        throw new LogicException('Verstuur e-mail nadat de reserveringstransactie is afgerond.');
+    }
+
+    $onderwerp = mb_substr(trim(str_replace(["\r", "\n"], ' ', $onderwerp)), 0, 150);
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            "INSERT INTO uitgaande_mail (reservering_id, aan, onderwerp, tekst, status)
+             VALUES (?, ?, ?, ?, 'verzenden')
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)"
+        );
+        $stmt->execute([$reserveringId, $aan, $onderwerp, $tekst]);
+        $nieuwBericht = $stmt->rowCount() === 1;
+        $mailId = (int) $pdo->lastInsertId();
+
+        $stmt = $pdo->prepare('SELECT status FROM uitgaande_mail WHERE id = ? FOR UPDATE');
+        $stmt->execute([$mailId]);
+        $status = $stmt->fetchColumn();
+
+        if ($status === 'verzonden') {
+            $pdo->commit();
+            return true;
+        }
+        if ($status === 'verzenden' && !$nieuwBericht) {
+            $pdo->commit();
+            return false;
+        }
+        if (!$nieuwBericht) {
+            $pdo->prepare("UPDATE uitgaande_mail SET status = 'verzenden', foutmelding = NULL WHERE id = ?")
+                ->execute([$mailId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $fout) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Uitgaande e-mail kon niet in de wachtrij worden opgeslagen.');
+        throw $fout;
+    }
+
+    try {
+        $instellingen = mailInstellingen();
+        if ($instellingen['host'] === '' || !filter_var($instellingen['from_email'], FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('SMTP is niet ingesteld.');
+        }
+        if (!in_array($instellingen['encryption'], ['', 'tls', 'ssl'], true)) {
+            throw new RuntimeException('De SMTP-versleuteling is ongeldig.');
+        }
+        require_once __DIR__ . '/../vendor/autoload.php';
+
+        $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+        $mail->isSMTP();
+        $mail->Host = $instellingen['host'];
+        $mail->Port = (int) $instellingen['port'];
+        $mail->Timeout = 10;
+        $mail->SMTPAuth = $instellingen['username'] !== '' || $instellingen['password'] !== '';
+        $mail->Username = $instellingen['username'];
+        $mail->Password = $instellingen['password'];
+        if ($instellingen['encryption'] !== '') {
+            $mail->SMTPSecure = $instellingen['encryption'];
+        }
+        $mail->CharSet = 'UTF-8';
+        $mail->setFrom($instellingen['from_email'], $instellingen['from_name']);
+        $mail->addAddress($aan);
+        $mail->Subject = $onderwerp;
+        $mail->Body = $tekst;
+        $mail->send();
+    } catch (Throwable $fout) {
+        try {
+            $stmt = $pdo->prepare(
+                "UPDATE uitgaande_mail SET status = 'mislukt', foutmelding = 'Verzenden is mislukt.' WHERE id = ?"
+            );
+            $stmt->execute([$mailId]);
+        } catch (Throwable) {
+            error_log('Status van mislukte e-mail kon niet worden bijgewerkt (mail-id ' . $mailId . ').');
+        }
+        error_log('Uitgaande e-mail kon niet worden verzonden (mail-id ' . $mailId . ').');
+        return false;
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            "UPDATE uitgaande_mail
+             SET status = 'verzonden', foutmelding = NULL, verzonden_op = NOW()
+             WHERE id = ?"
+        );
+        $stmt->execute([$mailId]);
+    } catch (Throwable) {
+        error_log('E-mail is verzonden, maar de status kon niet worden bijgewerkt (mail-id ' . $mailId . ').');
+        return true;
+    }
+    return true;
 }
