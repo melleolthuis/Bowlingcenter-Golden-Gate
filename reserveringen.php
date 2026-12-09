@@ -132,12 +132,16 @@ require __DIR__ . '/includes/header.php';
 
 
     <!-- Zoeken: een GET-formulier (alleen lezen, dus geen CSRF-token nodig) -->
-    <form class="formulier rl-filter" method="get" action="reserveringen.php" novalidate>
-<?php toonVeld('zoek', 'Zoek op naam, e-mailadres of telefoonnummer', 'search', $zoekterm, [], 'maxlength="50" autocomplete="off"'); ?>
-        <div class="knoppenrij">
+    <form class="zoekbalk" method="get" action="reserveringen.php" role="search" novalidate>
+        <label class="zoekbalk-label" for="zoek">Zoek op naam, e-mailadres of telefoonnummer</label>
+        <div class="zoekbalk-rij">
+            <div class="zoekbalk-invoer">
+                <svg class="zoekbalk-icoon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                <input type="search" id="zoek" name="zoek" value="<?= e($zoekterm) ?>" maxlength="50" autocomplete="off" placeholder="Zoek op naam, e-mail of telefoon">
+            </div>
             <button class="knop knop-primair" type="submit">Zoeken</button>
 <?php if ($zoekterm !== ''): ?>
-            <a class="knop knop-secundair" href="reserveringen.php">Alles tonen</a>
+            <a class="knop zoekbalk-alles" href="reserveringen.php">Alles tonen</a>
 <?php endif; ?>
         </div>
     </form>
