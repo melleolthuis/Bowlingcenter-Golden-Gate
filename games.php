@@ -51,6 +51,11 @@ if ($reservering !== null) {
                 zetMelding('succes', $nieuweNaam . ' is toegevoegd aan de spelerslijst.');
                 stuurDoor($terugUrl);
             }
+            if (count($spelers) >= MAX_SPELERS_PER_RESERVERING) {
+                // Lijst is vol: duidelijke melding bovenaan de pagina.
+                zetMelding('fout', $fout);
+                stuurDoor($terugUrl);
+            }
             $fouten['naam'] = $fout;
         } elseif ($actie === 'speler_verwijderen') {
             $spelerId = filter_var($_POST['speler_id'] ?? '', FILTER_VALIDATE_INT);
@@ -210,15 +215,14 @@ require __DIR__ . '/includes/header.php';
         <section class="kaart-formulier">
             <h2>Speler toevoegen</h2>
 <?php if (count($spelers) >= MAX_SPELERS_PER_RESERVERING): ?>
-            <p>De spelerslijst is vol. Verwijder eerst een speler.</p>
-<?php else: ?>
+            <p class="hulp">De spelerslijst is vol: het maximaal aantal spelers is <?= MAX_SPELERS_PER_RESERVERING ?>.</p>
+<?php endif; ?>
             <form class="formulier" method="post" action="<?= e($terugUrl) ?>" novalidate>
                 <?= csrfVeld() ?>
                 <input type="hidden" name="actie" value="speler_toevoegen">
                 <?php toonVeld('naam', 'Naam van de speler', 'text', $nieuweNaam, $fouten, 'maxlength="' . GAMES_MAX_NAAM_LENGTE . '" required'); ?>
                 <button class="knop knop-primair" type="submit">Toevoegen</button>
             </form>
-<?php endif; ?>
         </section>
 <?php endif; ?>
     </div>

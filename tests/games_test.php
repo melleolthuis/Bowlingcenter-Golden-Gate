@@ -22,7 +22,7 @@ controleer('GT-03', 'naam van 60 tekens mag', null, gamesValideerSpelerNaam(str_
 controleer('GT-04', 'naam van 61 tekens mag niet', true, gamesValideerSpelerNaam(str_repeat('a', 61), $lijst) !== null);
 controleer('GT-05', 'dubbele naam mag niet (hoofdletters tellen niet)', true, gamesValideerSpelerNaam('anouk', $lijst) !== null);
 $vol = array_map(fn($i) => 'Speler ' . $i, range(1, MAX_SPELERS_PER_RESERVERING));
-controleer('GT-06', 'volle lijst: geen speler erbij', true, gamesValideerSpelerNaam('Nieuw', $vol) !== null);
+controleer('GT-06', 'volle lijst: melding maximaal aantal spelers', 'Het maximaal aantal spelers is 10. Verwijder eerst een speler om een nieuwe toe te voegen.', gamesValideerSpelerNaam('Nieuw', $vol));
 controleer('GT-07', 'een plek vrij: speler mag erbij', null, gamesValideerSpelerNaam('Nieuw', array_slice($vol, 1)));
 controleer('GT-08', 'naam met accent telt als 1 teken per letter', null, gamesValideerSpelerNaam(str_repeat('é', 60), []));
 
