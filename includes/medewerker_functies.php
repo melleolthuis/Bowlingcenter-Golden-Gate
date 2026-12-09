@@ -481,9 +481,6 @@ function medewerkerReserveringMetId(PDO $pdo, int $id): ?array
 // Reserveringen bekijken, wijzigen en annuleren (eis 12 en 13, reserveringen.php)
 // ===========================================================================
 
-/** Hoeveel reserveringen er per pagina in de lijst staan. */
-const RESERVERINGEN_PER_PAGINA = 25;
-
 // ---------------------------------------------------------------------------
 // Pure functies (geen database): getest in tests/medewerker_test.php
 // ---------------------------------------------------------------------------
@@ -546,29 +543,35 @@ function medewerkerLikeEscape(string $tekst): string
 }
 
 /**
- * Maakt van de GET-waarden een nette filter: ['van', 'tot', 'status', 'zoek', 'pagina'].
- * Zonder GET-waarden (eerste bezoek) tonen we reserveringen van vandaag en later.
- * Leegmaken van het veld 'van' (formulier verstuurd) betekent: geen ondergrens.
- * Ongeldige waarden worden weggelaten, zodat er nooit rommel in de SQL komt.
+ * De zoekterm uit de GET-waarden: tekst (geen array), spaties aan de randen weg, dubbele spaties tot een, maximaal 50 tekens.
+ * Geen zoekterm (of een array in de URL) geeft een lege tekst.
  */
-function medewerkerNormaliseerFilter(array $get, string $vandaag): array
+function medewerkerZoekterm(array $get): string
 {
-    $datum = fn($sleutel) => isset($get[$sleutel]) && is_string($get[$sleutel]) && medewerkerGeldigeDatum(trim($get[$sleutel]))
-        ? trim($get[$sleutel]) : '';
-    $van = array_key_exists('van', $get) ? $datum('van') : $vandaag;
-    $status = in_array($get['status'] ?? '', ['actief', 'geannuleerd'], true) ? $get['status'] : 'alle';
-    $zoek = is_string($get['zoek'] ?? null) ? mb_substr(trim($get['zoek']), 0, 50) : '';
-    $pagina = medewerkerGetal(is_string($get['pagina'] ?? null) ? $get['pagina'] : '') ?? 1;
-    return ['van' => $van, 'tot' => $datum('tot'), 'status' => $status, 'zoek' => $zoek, 'pagina' => max(1, $pagina)];
+    $zoek = is_string($get['zoek'] ?? null) ? $get['zoek'] : '';
+    return trim(preg_replace('/\s+/u', ' ', mb_substr(trim($zoek), 0, 50)));
 }
 
-/** Foutmeldingen bij het filter (nu alleen: 'van' mag niet na 'tot' liggen). */
-function medewerkerValideerFilter(array $filter): array
+/**
+ * Het stuk van een telefoonnummer waarop gezocht wordt, of null als de zoekterm geen telefoonnummer lijkt.
+ * Alleen cijfers: spaties, streepjes en haakjes vallen weg, en de landcode (+31 of 0031) en de nul vooraan
+ * ook, zodat '06 12345678', '0612345678' en '+31 6 12345678' allemaal '612345678' worden.
+ * In de database worden dezelfde tekens weggehaald, dus het maakt niet uit hoe het nummer is opgeslagen.
+ */
+function medewerkerTelefoonKern(string $zoek): ?string
 {
-    if ($filter['van'] !== '' && $filter['tot'] !== '' && $filter['van'] > $filter['tot']) {
-        return ['tot' => 'De einddatum ligt voor de begindatum.'];
+    $zoek = trim($zoek);
+    if (!preg_match('/^\+?[0-9 ()\-]+$/', $zoek)) {
+        return null;
     }
-    return [];
+    $cijfers = preg_replace('/\D/', '', $zoek);
+    if ($zoek[0] === '+' && str_starts_with($cijfers, '31')) {
+        $cijfers = substr($cijfers, 2);
+    } elseif (str_starts_with($cijfers, '0031')) {
+        $cijfers = substr($cijfers, 4);
+    }
+    $cijfers = ltrim($cijfers, '0');   // de nul van 06 (en 0 tussen haakjes bij +31 (0)6)
+    return $cijfers === '' ? null : $cijfers;
 }
 
 // ---------------------------------------------------------------------------
@@ -597,56 +600,42 @@ function medewerkerReserveringOphalen(PDO $pdo, int $id): ?array
 }
 
 /**
- * Zoekt reserveringen voor de lijst. $filter komt uit medewerkerNormaliseerFilter().
- * Geeft ['rijen' => ..., 'totaal' => aantal gevonden, 'paginas' => aantal pagina's].
- * De WHERE wordt opgebouwd uit vaste stukjes SQL met een ? per waarde: er komt nooit invoer in de SQL zelf.
+ * De reserveringen voor de lijst: alleen vandaag en later (datum >= $vandaag), op datum en starttijd.
+ * Een voorbije dag is niet meer te zien, maar de rijen blijven in de database. Geannuleerde reserveringen blijven zichtbaar.
+ * Met een zoekterm: naam (gast of account, ook "voornaam achternaam"), e-mailadres of telefoonnummer, een deel is genoeg.
+ * Er is geen limiet: alle reserveringen die voldoen worden teruggegeven.
+ * De SQL bestaat uit vaste stukjes met een ? per waarde: er komt nooit invoer in de SQL zelf.
  */
-function medewerkerZoekReserveringen(PDO $pdo, array $filter, int $pagina = 1): array
+function medewerkerZoekReserveringen(PDO $pdo, string $zoek, string $vandaag): array
 {
-    $waar = [];
-    $waarden = [];
-    if ($filter['van'] !== '') {
-        $waar[] = 'r.datum >= ?';
-        $waarden[] = $filter['van'];
+    $waar = ['r.datum >= ?'];
+    $waarden = [$vandaag];
+    if ($zoek !== '') {
+        $patroon = '%' . medewerkerLikeEscape($zoek) . '%';
+        $delen = ["CONCAT(g.voornaam, ' ', g.achternaam) LIKE ? ESCAPE '|'", "r.gast_naam LIKE ? ESCAPE '|'",
+                  "g.email LIKE ? ESCAPE '|'", "r.gast_email LIKE ? ESCAPE '|'"];
+        $waarden = array_merge($waarden, [$patroon, $patroon, $patroon, $patroon]);
+        $kern = medewerkerTelefoonKern($zoek);
+        if ($kern !== null) {
+            // Telefoon: in de database eerst spaties, streepjes, haakjes en plus weghalen, dan pas vergelijken
+            $schoon = fn(string $kolom) => "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($kolom, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
+            $delen[] = $schoon('g.telefoon') . " LIKE ? ESCAPE '|'";
+            $delen[] = $schoon('r.gast_telefoon') . " LIKE ? ESCAPE '|'";
+            $kernPatroon = '%' . medewerkerLikeEscape($kern) . '%';
+            array_push($waarden, $kernPatroon, $kernPatroon);
+        }
+        $waar[] = '(' . implode(' OR ', $delen) . ')';
     }
-    if ($filter['tot'] !== '') {
-        $waar[] = 'r.datum <= ?';
-        $waarden[] = $filter['tot'];
-    }
-    if ($filter['status'] !== 'alle') {
-        $waar[] = 'r.status = ?';
-        $waarden[] = $filter['status'];
-    }
-    if ($filter['zoek'] !== '') {
-        // Zoeken op naam, e-mail en telefoonnummer (van het account of van de gast)
-        $patroon = '%' . medewerkerLikeEscape($filter['zoek']) . '%';
-        $schoon = preg_replace('/[\s().-]/', '', $filter['zoek']);   // '06 1122' vindt '0611223344'
-        $cijfers = $schoon === '' ? $patroon : '%' . medewerkerLikeEscape($schoon) . '%';
-        $waar[] = "(CONCAT(g.voornaam, ' ', g.achternaam) LIKE ? ESCAPE '|' OR r.gast_naam LIKE ? ESCAPE '|'
-                    OR g.email LIKE ? ESCAPE '|' OR r.gast_email LIKE ? ESCAPE '|'
-                    OR g.telefoon LIKE ? ESCAPE '|' OR r.gast_telefoon LIKE ? ESCAPE '|')";
-        array_push($waarden, $patroon, $patroon, $patroon, $patroon, $cijfers, $cijfers);
-    }
-    $waarSql = $waar ? 'WHERE ' . implode(' AND ', $waar) : '';
-    $van = "FROM reserveringen r JOIN banen b ON b.id = r.baan_id LEFT JOIN gebruikers g ON g.id = r.klant_id $waarSql";
-
-    $stmt = $pdo->prepare("SELECT COUNT(*) $van");
-    $stmt->execute($waarden);
-    $totaal = (int) $stmt->fetchColumn();
-    $paginas = max(1, (int) ceil($totaal / RESERVERINGEN_PER_PAGINA));
-    $pagina = min(max(1, $pagina), $paginas);
-
-    // LIMIT en OFFSET zijn hier gecaste gehele getallen (geen invoer van de gebruiker)
-    $limiet = RESERVERINGEN_PER_PAGINA;
-    $start = ($pagina - 1) * RESERVERINGEN_PER_PAGINA;
     $stmt = $pdo->prepare(
         "SELECT r.*, b.nummer AS baan_nummer,
                 COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam,
                 COALESCE(r.gast_telefoon, g.telefoon) AS telefoon
-         $van ORDER BY r.datum, r.start_uur, b.nummer LIMIT $limiet OFFSET $start"
+         FROM reserveringen r JOIN banen b ON b.id = r.baan_id LEFT JOIN gebruikers g ON g.id = r.klant_id
+         WHERE " . implode(' AND ', $waar) . "
+         ORDER BY r.datum, r.start_uur, b.nummer"
     );
     $stmt->execute($waarden);
-    return ['rijen' => $stmt->fetchAll(), 'totaal' => $totaal, 'paginas' => $paginas, 'pagina' => $pagina];
+    return $stmt->fetchAll();
 }
 
 /**
@@ -758,4 +747,120 @@ function medewerkerAnnuleerReservering(PDO $pdo, int $id, int $medewerkerId): bo
         }
         throw $fout;
     }
+}
+
+
+// --- Concept van een nieuwe reservering tussen formulier en controlepagina (sessie) ---
+// Deze vier helpers zijn generiek: ook klant_functies.php gebruikt ze, met een eigen sleutel.
+
+/** Bewaar gevalideerde waarden in $_SESSION[$sleutel], gekoppeld aan de ingelogde gebruiker ($eigenaarId). */
+function medewerkerBewaarSessieConcept(string $sleutel, int $eigenaarId, array $waarden): void
+{
+    $_SESSION[$sleutel] = ['klant_id' => $eigenaarId, 'waarden' => $waarden];
+}
+
+/** De bewaarde waarden van deze gebruiker, of null (niets bewaard, ander persoon of kapotte sessiedata). */
+function medewerkerLeesSessieConcept(string $sleutel, int $eigenaarId): ?array
+{
+    $c = $_SESSION[$sleutel] ?? null;
+    if (!is_array($c) || ($c['klant_id'] ?? null) !== $eigenaarId || !is_array($c['waarden'] ?? null)) {
+        return null;
+    }
+    return $c['waarden'];
+}
+
+function medewerkerWisSessieConcept(string $sleutel): void
+{
+    unset($_SESSION[$sleutel]);
+}
+
+/** Lees en wis in een keer: een tweede (dubbele) klik vindt niets meer en maakt dus geen tweede reservering. */
+function medewerkerNeemSessieConcept(string $sleutel, int $eigenaarId): ?array
+{
+    $w = medewerkerLeesSessieConcept($sleutel, $eigenaarId);
+    medewerkerWisSessieConcept($sleutel);
+    return $w;
+}
+
+// --- Nieuwe reservering door een medewerker: concept ---
+
+/** De velden van het formulier reservering_nieuw.php. Alles wat hier niet in staat (prijs, actie, ...) wordt genegeerd. */
+const MEDEWERKER_CONCEPT_VELDEN = [
+    'soort', 'klant_id', 'klant_telefoon', 'gast_naam', 'gast_telefoon', 'gast_email',
+    'datum', 'start_uur', 'uren', 'baan', 'alleen_hekjes', 'volwassenen', 'kinderen',
+    'snackpakket', 'kinderpartij', 'vrijgezellenfeest', 'opmerking',
+];
+
+/** Alleen de bekende velden, als getrimde tekst; soort is 'account' of anders 'gast'. Pure functie. */
+function medewerkerConceptWaarden(array $invoer): array
+{
+    $w = [];
+    foreach (MEDEWERKER_CONCEPT_VELDEN as $veld) {
+        $waarde = $invoer[$veld] ?? '';
+        $w[$veld] = is_string($waarde) || is_int($waarde) ? trim((string) $waarde) : '';
+    }
+    if ($w['soort'] !== 'account') {
+        $w['soort'] = 'gast';
+    }
+    return $w;
+}
+
+/** Zet het concept om naar de gegevens voor medewerkerMaakReservering(). Alleen na goede validatie. Pure functie. */
+function medewerkerConceptNaarGegevens(int $medewerkerId, array $w): array
+{
+    return medewerkerContactGegevens($w['soort'], $w) + [
+        'baan_nummer' => (int) $w['baan'], 'alleen_hekjes' => $w['alleen_hekjes'] === '1',
+        'datum' => $w['datum'], 'start_uur' => (int) $w['start_uur'], 'uren' => (int) $w['uren'],
+        'volwassenen' => (int) $w['volwassenen'], 'kinderen' => (int) $w['kinderen'],
+        'snackpakket' => $w['snackpakket'], 'kinderpartij' => $w['kinderpartij'] === '1',
+        'vrijgezellenfeest' => $w['vrijgezellenfeest'] === '1', 'opmerking' => $w['opmerking'],
+        'gemaakt_door' => $medewerkerId,
+    ];
+}
+
+/**
+ * Volledige controle van een concept: velden, bestaat de klant, en is de gekozen baan (of een willekeurige baan) vrij.
+ * Geeft ['fouten' => per veld (leeg = goed), 'klant' => accountrij of null, 'vrijeNummers' => vrije banen].
+ */
+function medewerkerValideerConcept(PDO $pdo, array $w): array
+{
+    $fouten = medewerkerValideerContact($w['soort'], $w) + medewerkerValideerReservering($w);
+    $klant = null;
+    if ($w['soort'] === 'account' && !isset($fouten['klant_id'])) {
+        $klant = medewerkerKlantMetId($pdo, (int) $w['klant_id']);
+        if ($klant === null) {
+            $fouten['klant_id'] = 'Deze klant bestaat niet (meer). Kies een klant uit de lijst.';
+        }
+    }
+    $vrijeNummers = [];
+    if (!$fouten) {
+        $vrij = medewerkerBeschikbareBanen($pdo, $w['datum'], (int) $w['start_uur'], (int) $w['uren'], $w['alleen_hekjes'] === '1');
+        $vrijeNummers = array_map(fn($b) => (int) $b['nummer'], $vrij);
+        $baan = (int) $w['baan'];
+        if ($baan > 0 && !in_array($baan, $vrijeNummers, true)) {
+            $fouten['baan'] = 'Baan ' . $baan . ' is al bezet of heeft geen hekjes terwijl je dat vroeg. Kies een andere baan.';
+        } elseif ($baan === 0 && !$vrijeNummers) {
+            $fouten['baan'] = 'Er is op dit tijdstip geen vrije baan.';
+        }
+    }
+    return ['fouten' => $fouten, 'klant' => $klant, 'vrijeNummers' => $vrijeNummers];
+}
+
+/** Waarschuwingen (geen fouten) bij kinderen en hekjes. $banen komt uit medewerkerAlleBanen(). Pure functie. */
+function medewerkerConceptWaarschuwingen(array $banen, array $w): array
+{
+    $kinderen = (int) $w['kinderen'];
+    $baanNummer = (int) $w['baan'];
+    $tekst = [];
+    if ($kinderen > 0 && $baanNummer > 0) {
+        foreach ($banen as $b) {
+            if ((int) $b['nummer'] === $baanNummer && !$b['hekjes']) {
+                $tekst[] = 'Er spelen kinderen mee: een baan met hekjes (baan 7 of 8) is beter.';
+            }
+        }
+    }
+    if ($kinderen > 0 && $baanNummer === 0) {
+        $tekst[] = 'Er spelen kinderen mee: bij "automatisch" wordt eerst een baan met hekjes gekozen.';
+    }
+    return $tekst;
 }

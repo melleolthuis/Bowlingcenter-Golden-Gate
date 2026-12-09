@@ -10,6 +10,8 @@ $rolNu = $gebruikerNu['rol'] ?? null;
 $menu = menuVoorRol($menuItems, $rolNu);
 $huidigeBestand = basename($_SERVER['SCRIPT_NAME']);
 $extraCss = $extraCss ?? [];
+$rolLabels = ['klant' => 'Klant', 'medewerker' => 'Medewerker', 'beheerder' => 'Beheerder'];
+$rolLabel = $rolLabels[$rolNu] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="nl">
@@ -42,12 +44,15 @@ $extraCss = $extraCss ?? [];
             </ul>
             <div class="nav-acties">
 <?php if ($gebruikerNu === null): ?>
-                <a class="nav-inloggen" href="inloggen.php">Inloggen</a>
+                <a class="knop knop-klein knop-inloggen" href="inloggen.php">Inloggen</a>
 <?php else: ?>
-                <a class="nav-inloggen" href="mijn_account.php"><?= e($gebruikerNu['voornaam']) ?></a>
+                <a class="gebruiker-chip" href="mijn_account.php" aria-label="Mijn account, ingelogd als <?= e($gebruikerNu['voornaam']) ?> (<?= e($rolLabel) ?>)">
+                    <span class="chip-naam"><?= e($gebruikerNu['voornaam']) ?></span>
+                    <span class="chip-rol" aria-hidden="true"><?= e($rolLabel) ?></span>
+                </a>
                 <form class="uitlog-form" method="post" action="uitloggen.php">
                     <?= csrfVeld() ?>
-                    <button class="nav-inloggen nav-knop-tekst" type="submit">Uitloggen</button>
+                    <button class="knop knop-klein knop-uitloggen" type="submit">Uitloggen</button>
                 </form>
 <?php endif; ?>
 <?php if ($rolNu === null || $rolNu === 'klant'): ?>
