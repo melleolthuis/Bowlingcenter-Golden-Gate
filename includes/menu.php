@@ -10,9 +10,6 @@
 
 $menuItems = [
     // --- Gemeenschappelijk (basis) -------------------------------------------
-    ['tekst' => 'Bowlen',          'url' => 'index.php#bowlen',          'rollen' => ['gast']],
-    ['tekst' => 'Kinderfeestjes',  'url' => 'index.php#kinderfeestjes',  'rollen' => ['gast']],
-    ['tekst' => 'Vrijgezellenfeest', 'url' => 'index.php#vrijgezellenfeest', 'rollen' => ['gast']],
     ['tekst' => 'Tarieven',        'url' => 'index.php#tarieven',        'rollen' => ['gast']],
     ['tekst' => 'Contact',         'url' => 'contact.php',               'rollen' => ['gast', 'klant']],
 

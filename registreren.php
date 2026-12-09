@@ -55,7 +55,7 @@ $paginaTitel = 'Account aanmaken';
 require __DIR__ . '/includes/header.php';
 
 ?>
-<div class="container pagina pagina-smal">
+<div class="container pagina pagina-smal inlog-pagina">
     <h1>Account aanmaken</h1>
     <p>Heb je al een account? <a href="inloggen.php">Inloggen</a>.</p>
     <form class="formulier" method="post" action="registreren.php" novalidate>

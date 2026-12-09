@@ -14,7 +14,6 @@ if (isPost()) {
     $uitkomst = logIn($pdo, $email, $wachtwoord);
     if ($uitkomst['status'] === 'ok') {
         unset($_SESSION['terug']);
-        zetMelding('succes', 'Je bent ingelogd.');
         // Terug naar de gewenste pagina; zonder doel gaat een medewerker/beheerder naar zijn eigen startpagina.
         if ($terug === 'index.php') {
             $terug = ['medewerker' => 'bezetting.php', 'beheerder' => 'contactberichten.php'][$uitkomst['rol']] ?? 'index.php';
@@ -29,7 +28,7 @@ if (isPost()) {
 $paginaTitel = 'Inloggen';
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="container pagina pagina-smal">
+<div class="container pagina pagina-smal inlog-pagina">
     <h1>Inloggen</h1>
 <?php if ($fout !== ''): ?>
     <?= meldingHtml('fout', $fout) ?>

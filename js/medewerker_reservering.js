@@ -31,3 +31,21 @@
         });
     });
 })();
+
+// Alleen hekjes: aangevinkt en een baan zonder hekjes gekozen? Dan springt de keuze naar "Automatisch".
+// (De server doet hetzelfde, voor als JavaScript uit staat.)
+(function () {
+    var vink = document.querySelector('input[name="alleen_hekjes"]');
+    var baan = document.getElementById('baan');
+    if (!vink || !baan) { return; }
+    function pasAan() {
+        if (!vink.checked) { return; }
+        var gekozen = baan.options[baan.selectedIndex];
+        if (gekozen && gekozen.value !== '0' && gekozen.getAttribute('data-hekjes') !== '1') {
+            baan.value = '0';
+        }
+    }
+    vink.addEventListener('change', pasAan);
+    baan.addEventListener('change', pasAan);
+    pasAan();
+})();
