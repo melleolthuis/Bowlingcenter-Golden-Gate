@@ -1,7 +1,7 @@
 <?php
 // Reserveringen voor medewerker (en beheerder), eis 12 en 13: lijst, detail, wijzigen en annuleren op een pagina.
 // Welke weergave? Dat bepalen de GET-waarden:
-//   reserveringen.php                       -> lijst met filters
+//   reserveringen.php                       -> lijst vanaf vandaag, met een zoekveld (?zoek=...)
 //   reserveringen.php?id=5                  -> detail van reservering 5
 //   reserveringen.php?id=5&actie=wijzigen   -> wijzigformulier (POST slaat op)
 //   reserveringen.php?id=5&actie=annuleren  -> bevestigingsscherm (POST annuleert)
@@ -118,10 +118,9 @@ if (array_key_exists('id', $_GET)) {
         }
     }
 } else {
-    // --- 2. De lijst: filter uit de URL, zoeken, paginering ---
-    $filter = medewerkerNormaliseerFilter($_GET, date('Y-m-d'));
-    $fouten = medewerkerValideerFilter($filter);
-    $zoek = $fouten ? ['rijen' => [], 'totaal' => 0, 'paginas' => 1, 'pagina' => 1] : medewerkerZoekReserveringen($pdo, $filter, $filter['pagina']);
+    // --- 2. De lijst: alle reserveringen vanaf vandaag, eventueel gezocht op naam, e-mail of telefoon ---
+    $zoekterm = medewerkerZoekterm($_GET);
+    $rijen = medewerkerZoekReserveringen($pdo, $zoekterm, date('Y-m-d'));
 }
 
 require __DIR__ . '/includes/header.php';
@@ -131,38 +130,29 @@ require __DIR__ . '/includes/header.php';
     <h1>Reserveringen</h1>
     <p><a class="knop knop-primair" href="reservering_nieuw.php">Nieuwe reservering</a></p>
 
-    <!-- Filters: een GET-formulier, zodat je de lijst kunt bookmarken en de paginaknoppen het filter behouden -->
-    <form class="formulier rl-filter" method="get" action="reserveringen.php" novalidate>
-<?php
-toonVeld('zoek', 'Zoek op naam, e-mail of telefoonnummer', 'text', $filter['zoek'], [], 'maxlength="50" autocomplete="off"');
-?>
-        <div class="res-twee">
-<?php
-toonVeld('van', 'Van datum', 'date', $filter['van'], $fouten);
-toonVeld('tot', 'Tot en met', 'date', $filter['tot'], $fouten);
-?>
-        </div>
-        <div class="veld">
-            <span class="label">Status</span>
-            <div class="res-drie">
-<?php foreach (['alle' => 'Alle', 'actief' => 'Actief', 'geannuleerd' => 'Geannuleerd'] as $sleutel => $naam): ?>
-                <label class="keuzekaart res-optie"><input type="radio" name="status" value="<?= e($sleutel) ?>"<?= gekozen($filter['status'], $sleutel, ' checked') ?>>
-                    <span class="keuzekaart-inhoud"><strong><?= e($naam) ?></strong></span></label>
-<?php endforeach; ?>
+
+    <!-- Zoeken: een GET-formulier (alleen lezen, dus geen CSRF-token nodig) -->
+    <form class="zoekbalk" method="get" action="reserveringen.php" role="search" novalidate>
+        <label class="zoekbalk-label" for="zoek">Zoek op naam, e-mailadres of telefoonnummer</label>
+        <div class="zoekbalk-rij">
+            <div class="zoekbalk-invoer">
+                <svg class="zoekbalk-icoon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                <input type="search" id="zoek" name="zoek" value="<?= e($zoekterm) ?>" maxlength="50" autocomplete="off" placeholder="Zoek op naam, e-mail of telefoon">
             </div>
-        </div>
-        <div class="knoppenrij">
-            <button class="knop knop-primair" type="submit">Filter toepassen</button>
-            <a class="knop knop-secundair" href="reserveringen.php">Filters wissen</a>
+            <button class="knop knop-primair" type="submit">Zoeken</button>
+<?php if ($zoekterm !== ''): ?>
+            <a class="knop zoekbalk-alles" href="reserveringen.php">Alles tonen</a>
+<?php endif; ?>
         </div>
     </form>
 
-    <p class="rl-aantal" aria-live="polite"><?= e($zoek['totaal']) ?> <?= $zoek['totaal'] === 1 ? 'reservering' : 'reserveringen' ?> gevonden</p>
-<?php if (!$zoek['rijen']): ?>
-    <p>Er zijn geen reserveringen die bij dit filter passen.</p>
+<?php if (!$rijen): ?>
+    <p class="rl-aantal" role="status">Geen reserveringen gevonden.</p>
+<?php else: ?>
+    <p class="rl-aantal" aria-live="polite"><?= e(count($rijen)) ?> <?= count($rijen) === 1 ? 'reservering' : 'reserveringen' ?></p>
 <?php endif; ?>
     <ul class="rl-lijst">
-<?php foreach ($zoek['rijen'] as $r):
+<?php foreach ($rijen as $r):
     $status = medewerkerStatusLabel($r['status']);
     $opties = medewerkerOpties($r);
 ?>
@@ -177,20 +167,6 @@ toonVeld('tot', 'Tot en met', 'date', $filter['tot'], $fouten);
         </li>
 <?php endforeach; ?>
     </ul>
-
-<?php if ($zoek['paginas'] > 1):
-    $link = fn(int $p) => 'reserveringen.php?' . http_build_query(['zoek' => $filter['zoek'], 'van' => $filter['van'], 'tot' => $filter['tot'], 'status' => $filter['status'], 'pagina' => $p]);
-?>
-    <nav class="rl-pagina" aria-label="Pagina's">
-<?php if ($zoek['pagina'] > 1): ?>
-        <a class="knop knop-secundair" href="<?= e($link($zoek['pagina'] - 1)) ?>">Vorige</a>
-<?php endif; ?>
-        <span>Pagina <?= e($zoek['pagina']) ?> van <?= e($zoek['paginas']) ?></span>
-<?php if ($zoek['pagina'] < $zoek['paginas']): ?>
-        <a class="knop knop-secundair" href="<?= e($link($zoek['pagina'] + 1)) ?>">Volgende</a>
-<?php endif; ?>
-    </nav>
-<?php endif; ?>
 
 <?php elseif ($weergave === 'detail'):
     $status = medewerkerStatusLabel($res['status']);
@@ -258,7 +234,6 @@ toonVeld('tot', 'Tot en met', 'date', $filter['tot'], $fouten);
 <?php if ($soort === 'account'): ?>
             <p><strong><?= e($res['klantnaam']) ?></strong> (met account, niet te wijzigen)</p>
 <?php toonVeld('klant_telefoon', 'Ander telefoonnummer voor deze reservering (niet verplicht)', 'tel', $w['klant_telefoon'], $fouten, 'maxlength="25" inputmode="tel" autocomplete="off"'); ?>
-            <p class="hulp">Alleen invullen als de klant op een ander nummer bereikbaar is dan in het account.</p>
 <?php else:
     toonVeld('gast_naam', 'Naam van de klant', 'text', $w['gast_naam'], $fouten, 'maxlength="100" autocomplete="off"');
     toonVeld('gast_telefoon', 'Telefoonnummer', 'tel', $w['gast_telefoon'], $fouten, 'maxlength="25" inputmode="tel" autocomplete="off"');
@@ -274,7 +249,6 @@ endif; ?>
             <a class="knop knop-secundair" href="<?= e($detailUrl) ?>">Terug zonder opslaan</a>
         </div>
     </form>
-    <p class="hulp">De prijs wordt bij het opslaan opnieuw berekend uit datum, tijd en aantal uren.</p>
 
 <?php else: /* annuleren */ ?>
     <h1>Reservering <?= e($res['id']) ?> annuleren</h1>
