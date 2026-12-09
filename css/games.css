@@ -25,3 +25,16 @@
 /* Eis 9: games toevoegen en verwijderen */
 .games-games { margin-top: 2rem; }
 .games-games .games-speler-naam .hulp { font-weight: normal; }
+
+/* Eis 10: grafiek per baan (SVG, kleuren via klassen omdat inline style niet mag door de CSP) */
+.games-grafiek-blok { margin-top: 2rem; }
+.games-grafiek { display: block; width: 100%; height: auto; max-width: 480px; }
+.games-grafiek-raster { stroke: var(--grijs-midden); stroke-width: 1; }
+.games-grafiek-as { fill: var(--grijs-donker); font-size: 11px; }
+.games-grafiek-label { fill: var(--zwart); font-size: 13px; font-weight: bold; }
+.games-grafiek-waarde { fill: var(--zwart); font-size: 13px; }
+.games-grafiek-leeg { fill: var(--grijs-donker); font-size: 12px; font-style: italic; }
+.games-grafiek-staaf { fill: var(--rood); }
+.games-grafiek-rij:hover .games-grafiek-staaf { fill: var(--rood-donker); }
+.games-grafiek-tabel { margin-top: 1rem; }
+.games-grafiek-tabel summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: bold; }

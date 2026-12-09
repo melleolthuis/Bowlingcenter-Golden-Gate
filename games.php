@@ -4,6 +4,7 @@
 // en na het inloggen komt de klant vanzelf terug op deze pagina.
 // Eis 7: games.php?reservering=ID toont de spelerslijst van één reservering (toevoegen en verwijderen).
 // Eis 9: op dezelfde pagina games toevoegen en verwijderen.
+// Eis 10: grafiek per baan (overzicht: gemiddelde per baan; reservering: gemiddelde per speler op die baan).
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, ['klant', 'medewerker']);
 require_once __DIR__ . '/includes/games_functies.php';
@@ -90,9 +91,16 @@ if ($reservering !== null) {
         }
     }
     $statistiek = gamesSpelerStatistiek($scores, $spelerIds);
+    // Eis 10: grafiek van de spelers op deze baan
+    $grafiekRijen = gamesGrafiekSpelers($spelers, $statistiek);
+    $grafiekTitel = 'Gemiddelde score per speler op baan ' . (int) $reservering['baan'];
 } else {
     $reserveringen = gamesReserveringenVoorGebruiker($pdo, $gebruiker);
+    // Eis 10: grafiek met de gemiddelde score per baan
+    $grafiekRijen = gamesGrafiekBanen(gamesScoresPerBaan($pdo, $gebruiker));
+    $grafiekTitel = $isKlant ? 'Mijn gemiddelde score per baan' : 'Gemiddelde score per baan (alle reserveringen)';
 }
+$heeftGrafiekScores = array_filter(array_column($grafiekRijen, 'waarde'), fn($w) => $w !== null) !== [];
 
 $paginaTitel = 'Games en scores';
 $extraCss = ['css/games.css'];
@@ -157,6 +165,7 @@ require __DIR__ . '/includes/header.php';
         </table>
     </div>
 <?php endif; ?>
+<?= gamesGrafiekSectie($grafiekRijen, 'grafiek-banen', $grafiekTitel, $heeftGrafiekScores) ?>
 
 <?php else: ?>
     <p><a href="games.php">&larr; Terug naar het overzicht</a></p>
@@ -311,6 +320,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php endif; ?>
     </section>
+<?= gamesGrafiekSectie($grafiekRijen, 'grafiek-spelers', $grafiekTitel, $heeftGrafiekScores) ?>
 <?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
