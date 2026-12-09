@@ -34,7 +34,7 @@ const BLOKKADE_MINUTEN      = 10;
 
 // Games
 const MAX_SCORE = 300;
-const MAX_SPELERS_PER_RESERVERING = 12;
+const MAX_SPELERS_PER_RESERVERING = 10;
 const MAX_GAMES_PER_RESERVERING   = 10;
 
 const SNACKPAKKETTEN = ['geen' => 'Geen snackpakket', 'basis' => 'Snackpakket basis', 'luxe' => 'Snackpakket luxe'];

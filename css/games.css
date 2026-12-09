@@ -5,6 +5,15 @@
 .games-account h2 { color: var(--rood); }
 
 /* Eis 7: spelerslijst */
+.games-spelers-formulier { margin-bottom: 2rem; }
+.games-spelers-formulier .res-deel { display: grid; gap: 1rem; }
+.games-personen {
+    margin: 0; padding: .5rem .75rem; background: var(--geel-licht);
+    border: 3px solid var(--zwart); border-radius: 6px;
+}
+.games-spelervakken { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.games-spelervakken input { width: 100%; min-height: 44px; }
+.games-spelers-formulier fieldset:disabled input { background: var(--geel-licht); color: var(--zwart); }
 .games-spelers { list-style: none; margin: 0 0 1rem; padding: 0; }
 .games-spelers li {
     display: flex; align-items: center; justify-content: space-between; gap: .75rem;

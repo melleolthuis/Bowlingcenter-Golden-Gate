@@ -14,17 +14,16 @@ function controleer(string $id, string $omschrijving, $verwacht, $werkelijk): vo
         $ok ? '' : ' (verwacht ' . var_export($verwacht, true) . ', kreeg ' . var_export($werkelijk, true) . ')');
 }
 
-// Eis 7: naam van een medespeler
-$lijst = ['Anouk', 'Tim'];
-controleer('GT-01', 'nieuwe naam mag', null, gamesValideerSpelerNaam('Lisa', $lijst));
-controleer('GT-02', 'lege naam mag niet', 'Vul de naam van de speler in.', gamesValideerSpelerNaam('', $lijst));
-controleer('GT-03', 'naam van 60 tekens mag', null, gamesValideerSpelerNaam(str_repeat('a', 60), $lijst));
-controleer('GT-04', 'naam van 61 tekens mag niet', true, gamesValideerSpelerNaam(str_repeat('a', 61), $lijst) !== null);
-controleer('GT-05', 'dubbele naam mag niet (hoofdletters tellen niet)', true, gamesValideerSpelerNaam('anouk', $lijst) !== null);
-$vol = array_map(fn($i) => 'Speler ' . $i, range(1, MAX_SPELERS_PER_RESERVERING));
-controleer('GT-06', 'volle lijst: geen speler erbij', true, gamesValideerSpelerNaam('Nieuw', $vol) !== null);
-controleer('GT-07', 'een plek vrij: speler mag erbij', null, gamesValideerSpelerNaam('Nieuw', array_slice($vol, 1)));
-controleer('GT-08', 'naam met accent telt als 1 teken per letter', null, gamesValideerSpelerNaam(str_repeat('é', 60), []));
+// Eis 7: spelerslijst met een invulvak per speler
+controleer('GT-01', 'vakken = aantal personen', 4, gamesAantalSpelerVakken(4, 0));
+controleer('GT-02', 'nooit meer dan 10 vakken', 10, gamesAantalSpelerVakken(12, 0));
+controleer('GT-03', 'minimaal 1 vak', 1, gamesAantalSpelerVakken(0, 0));
+controleer('GT-04', 'meer spelers dan personen: vak voor elke speler', 5, gamesAantalSpelerVakken(3, 5));
+$u = gamesVerwerkSpelerInvoer(['  Anouk ', '', 'Tim'], 3);
+controleer('GT-05', 'namen worden getrimd, leeg vak blijft leeg', ['Anouk', '', 'Tim'], $u['namen']);
+controleer('GT-06', 'dubbele naam (hoofdletters tellen niet) geeft fout bij het tweede vak', [1 => 'Deze naam staat er al. Gebruik bijvoorbeeld ook een achternaam.'], gamesVerwerkSpelerInvoer(['Tim', 'tim'], 2)['fouten']);
+controleer('GT-07', 'naam van 61 tekens mag niet, 60 wel', [1], array_keys(gamesVerwerkSpelerInvoer([str_repeat('a', 60), str_repeat('b', 61)], 2)['fouten']));
+controleer('GT-08', 'extra vakken van een aangepast formulier tellen niet mee', ['A', 'B'], gamesVerwerkSpelerInvoer(['A', 'B', 'C', 'D'], 2)['namen']);
 
 // Eis 8: scores verwerken (game 1 en 2, speler 10 en 11)
 $u = gamesVerwerkScoreInvoer([1 => [10 => '142', 11 => ''], 2 => [10 => ' 300 ', 11 => '0']], [1, 2], [10, 11]);
