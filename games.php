@@ -2,7 +2,7 @@
 // DEEL: Games. Eigenaar van dit bestand: de student van dat deel (zie docs/werkafspraken.md).
 // Eis 6: alleen ingelogde gebruikers komen hier. Niet ingelogd? beveiligPagina() stuurt naar inloggen.php
 // en na het inloggen komt de klant vanzelf terug op deze pagina.
-// Eis 7: games.php?reservering=ID toont de spelerslijst van één reservering (toevoegen en verwijderen).
+// Eis 7: games.php?reservering=ID toont de spelerslijst van één reservering: per speler een invulvak onder elkaar.
 // Eis 9: op dezelfde pagina games toevoegen en verwijderen.
 // Eis 10: grafiek per baan (overzicht: gemiddelde per baan; reservering: gemiddelde per speler op die baan).
 require __DIR__ . '/includes/start.php';
@@ -21,8 +21,7 @@ if ($reserveringId !== false) {
     }
 }
 
-$fouten = [];
-$nieuweNaam = '';
+$spelerFouten = [];
 
 if ($reservering !== null) {
     $terugUrl = 'games.php?reservering=' . (int) $reservering['id'];
@@ -34,6 +33,9 @@ if ($reservering !== null) {
     $gameIds = array_map('intval', array_column($games, 'id'));
     $scoreInvoer = null;    // ingevulde tekst na een fout, zodat niets verloren gaat
     $scoreFouten = [];
+    $personen = (int) $reservering['volwassenen'] + (int) $reservering['kinderen'];
+    $aantalVakken = gamesAantalSpelerVakken($personen, count($spelers));
+    $spelerInvoer = array_column($spelers, 'naam');   // na een fout: wat de gebruiker had ingevuld
 
     if (isPost()) {
         controleerCsrf();
@@ -43,23 +45,15 @@ if ($reservering !== null) {
         }
         $actie = postWaarde('actie');
 
-        if ($actie === 'speler_toevoegen') {
-            $nieuweNaam = postWaarde('naam');
-            $fout = gamesValideerSpelerNaam($nieuweNaam, array_column($spelers, 'naam'));
-            if ($fout === null) {
-                gamesVoegSpelerToe($pdo, (int) $reservering['id'], $nieuweNaam);
-                zetMelding('succes', $nieuweNaam . ' is toegevoegd aan de spelerslijst.');
+        if ($actie === 'spelers_opslaan') {
+            $uitkomst = gamesVerwerkSpelerInvoer($_POST['spelers'] ?? [], $aantalVakken);
+            if ($uitkomst['fouten'] === []) {
+                gamesSlaSpelersOp($pdo, (int) $reservering['id'], $spelers, $uitkomst['namen']);
+                zetMelding('succes', 'De spelerslijst is opgeslagen.');
                 stuurDoor($terugUrl);
             }
-            $fouten['naam'] = $fout;
-        } elseif ($actie === 'speler_verwijderen') {
-            $spelerId = filter_var($_POST['speler_id'] ?? '', FILTER_VALIDATE_INT);
-            if ($spelerId !== false && gamesVerwijderSpeler($pdo, (int) $reservering['id'], $spelerId)) {
-                zetMelding('succes', 'De speler is verwijderd.');
-            } else {
-                zetMelding('fout', 'Deze speler bestaat niet (meer).');
-            }
-            stuurDoor($terugUrl);
+            $spelerInvoer = $uitkomst['namen'];
+            $spelerFouten = $uitkomst['fouten'];
         } elseif ($actie === 'game_toevoegen') {
             // Eis 9: game toevoegen (krijgt het volgende volgnummer)
             $volgnummer = gamesVoegGameToe($pdo, (int) $reservering['id']);
@@ -149,7 +143,7 @@ require __DIR__ . '/includes/header.php';
 <?php if (!$isKlant): ?>
                     <td><?= e($r['klant_naam']) ?></td>
 <?php endif; ?>
-                    <td class="getal"><?= (int) $r['aantal_spelers'] ?></td>
+                    <td class="getal"><?= (int) $r['aantal_spelers'] ?> van <?= gamesAantalSpelerVakken((int) $r['volwassenen'] + (int) $r['kinderen'], (int) $r['aantal_spelers']) ?></td>
                     <td class="getal"><?= (int) $r['aantal_games'] ?></td>
                     <td>
 <?php if ($r['status'] === 'geannuleerd'): ?>
@@ -179,49 +173,48 @@ require __DIR__ . '/includes/header.php';
     <p class="melding melding-info">Deze reservering is geannuleerd. Je kunt de spelers alleen bekijken.</p>
 <?php endif; ?>
 
-    <div class="raster raster-2">
-        <section class="kaart-formulier">
-            <h2>Spelerslijst (<?= count($spelers) ?> van <?= MAX_SPELERS_PER_RESERVERING ?>)</h2>
-<?php if ($spelers === []): ?>
-            <p>Er staan nog geen spelers in de lijst.</p>
-<?php else: ?>
-            <ul class="games-spelers">
-<?php foreach ($spelers as $speler): ?>
-                <li>
-                    <span class="games-speler-naam"><?= e($speler['naam']) ?></span>
-<?php if ($magWijzigen): ?>
-                    <form method="post" action="<?= e($terugUrl) ?>">
-                        <?= csrfVeld() ?>
-                        <input type="hidden" name="actie" value="speler_verwijderen">
-                        <input type="hidden" name="speler_id" value="<?= (int) $speler['id'] ?>">
-                        <button class="knop knop-gevaar knop-klein" type="submit">Verwijder<span class="sr-only"> <?= e($speler['naam']) ?></span></button>
-                    </form>
+<?php
+    // Spelers: net zo opgemaakt als het reserveerformulier (klassen uit style.css en retro.css).
+    $volwassenen = (int) $reservering['volwassenen'];
+    $kinderen = (int) $reservering['kinderen'];
+?>
+    <form class="formulier nieuwe-reservering games-spelers-formulier" id="spelers" method="post" action="<?= e($terugUrl) ?>#spelers" novalidate>
+        <?= csrfVeld() ?>
+        <input type="hidden" name="actie" value="spelers_opslaan">
+        <fieldset class="res-deel"<?= $magWijzigen ? '' : ' disabled' ?>>
+            <legend>Spelers (<?= count($spelers) ?> van <?= $aantalVakken ?>)</legend>
+            <p class="games-personen">
+                Op deze reservering: <strong><?= $volwassenen ?> <?= $volwassenen === 1 ? 'volwassene' : 'volwassenen' ?></strong>
+                en <strong><?= $kinderen ?> <?= $kinderen === 1 ? 'kind' : 'kinderen' ?></strong>,
+                dus <strong><?= $aantalVakken ?> <?= $aantalVakken === 1 ? 'speler' : 'spelers' ?></strong>.
+            </p>
+<?php if ($personen > MAX_SPELERS_PER_RESERVERING): ?>
+            <p class="hulp">Er zijn <?= $personen ?> personen gereserveerd, maar het maximaal aantal spelers is <?= MAX_SPELERS_PER_RESERVERING ?>.</p>
+<?php endif; ?>
+<?php if ($spelerFouten !== []): ?>
+            <p class="melding melding-fout" role="alert">Niet opgeslagen: verbeter de rode vakken.</p>
+<?php endif; ?>
+            <ol class="games-spelervakken">
+<?php for ($vak = 0; $vak < $aantalVakken; $vak++): $veldId = 'speler-' . ($vak + 1); $fout = $spelerFouten[$vak] ?? null; ?>
+                <li class="veld<?= $fout !== null ? ' veld-met-fout' : '' ?>">
+                    <label for="<?= $veldId ?>">Speler <?= $vak + 1 ?></label>
+                    <input type="text" id="<?= $veldId ?>" name="spelers[<?= $vak ?>]" value="<?= e($spelerInvoer[$vak] ?? '') ?>"
+                           maxlength="<?= GAMES_MAX_NAAM_LENGTE ?>" autocomplete="off" placeholder="Naam van speler <?= $vak + 1 ?>"<?= $fout !== null ? ' aria-describedby="fout-' . $veldId . '"' : '' ?>>
+<?php if ($fout !== null): ?>
+                    <p class="veld-fout" id="fout-<?= $veldId ?>"><?= e($fout) ?></p>
 <?php endif; ?>
                 </li>
-<?php endforeach; ?>
-            </ul>
+<?php endfor; ?>
+            </ol>
 <?php if ($magWijzigen): ?>
-            <p class="hulp">Let op: als je een speler verwijdert, worden ook zijn scores verwijderd.</p>
-<?php endif; ?>
-<?php endif; ?>
-        </section>
-
-<?php if ($magWijzigen): ?>
-        <section class="kaart-formulier">
-            <h2>Speler toevoegen</h2>
-<?php if (count($spelers) >= MAX_SPELERS_PER_RESERVERING): ?>
-            <p>De spelerslijst is vol. Verwijder eerst een speler.</p>
+            <p class="hulp">Typ alleen de namen en klik op Spelers opslaan. Een leeg vak telt niet mee.
+                Let op: maak je het vak van een speler leeg, dan worden ook zijn scores verwijderd.</p>
+            <button class="knop knop-primair knop-blok" type="submit">Spelers opslaan</button>
 <?php else: ?>
-            <form class="formulier" method="post" action="<?= e($terugUrl) ?>" novalidate>
-                <?= csrfVeld() ?>
-                <input type="hidden" name="actie" value="speler_toevoegen">
-                <?php toonVeld('naam', 'Naam van de speler', 'text', $nieuweNaam, $fouten, 'maxlength="' . GAMES_MAX_NAAM_LENGTE . '" required'); ?>
-                <button class="knop knop-primair" type="submit">Toevoegen</button>
-            </form>
+            <p class="hulp">Deze reservering is geannuleerd, dus de spelers kunnen niet meer veranderen.</p>
 <?php endif; ?>
-        </section>
-<?php endif; ?>
-    </div>
+        </fieldset>
+    </form>
 
     <section class="kaart-formulier games-games" id="games">
         <h2>Games (<?= count($games) ?> van <?= MAX_GAMES_PER_RESERVERING ?>)</h2>
