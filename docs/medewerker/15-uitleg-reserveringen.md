@@ -12,7 +12,7 @@ Eis 13: *"Als medewerker wil ik reserveringen kunnen maken, wijzigen en annulere
 | `includes/medewerker_reservering_formulier.php` | Gedeelde velden "Wanneer en waar" voor nieuw en wijzigen |
 | `css/medewerker.css` | Onderaan: `.rl-...` (lijst) en `.rd-...` (detail) |
 | `js/medewerker_reservering.js` | Hergebruikt: kinderpartij en vrijgezellenfeest sluiten elkaar uit |
-| `tests/medewerker_test.php` | MW-72 t/m MW-82, UT-44 t/m UT-48 en DB-26 t/m DB-50 |
+| `tests/medewerker_test.php` | MW-72 t/m MW-83, UT-44 t/m UT-48 en DB-26 t/m DB-60 |
 
 ## De vier weergaven en hoe de pagina kiest
 
@@ -20,7 +20,7 @@ De pagina kijkt alleen naar de URL (GET):
 
 | URL | Weergave |
 |---|---|
-| `reserveringen.php` | Lijst met filters |
+| `reserveringen.php` | Lijst vanaf vandaag, met een zoekveld |
 | `reserveringen.php?id=5` | Detail van reservering 5 |
 | `reserveringen.php?id=5&actie=wijzigen` | Wijzigformulier |
 | `reserveringen.php?id=5&actie=annuleren` | Bevestigingsscherm |
@@ -31,9 +31,10 @@ Er is geen `id`? Dan de lijst. Is er een `id`, dan moet het een positief geheel 
 
 - **Kaarten** onder elkaar (mobile first), op brede schermen twee naast elkaar. Elke kaart toont datum, tijd, status, klantnaam (met "zonder account" bij een gast), baan, personen, prijs, **telefoonnummer** en opties. Er is dus geen tabel die zijwaarts moet scrollen.
 - **Status** staat als tekst in een badge (Actief, Geannuleerd) en de kaart heeft een kleur (groen of rood/grijs): de kleur is niet de enige aanwijzing. Geannuleerde reserveringen blijven in de lijst staan, alleen gemarkeerd.
-- **Filters** (GET-formulier, dus als link te bewaren): zoeken, van en tot en met (datum) en status (Alle, Actief, Geannuleerd). Zonder filter zie je vandaag en later. Maak je "Van datum" leeg en klik je op Filter toepassen, dan zie je alles. `medewerkerNormaliseerFilter()` maakt van de GET-waarden een schoon filter (ongeldige datum of status valt weg), `medewerkerValideerFilter()` geeft een fout als de begindatum na de einddatum ligt.
-- **Zoeken** (`medewerkerZoekReserveringen()`): op naam, e-mail en telefoonnummer, van het account of van de gast. De SQL wordt opgebouwd uit vaste stukjes met een `?` per waarde. De zoekterm gaat door `medewerkerLikeEscape()`: `%` en `_` zijn in LIKE jokertekens, daarom krijgen ze een escape-teken `|` (`LIKE ? ESCAPE '|'`). Zoeken op `%` vindt dus geen alles-rij. Bij telefoon worden spaties en haakjes uit de zoekterm gehaald, dus `06 1122` vindt `0611223344`.
-- **Volgorde en pagina's:** op datum, starttijd en baan. 25 per pagina (`RESERVERINGEN_PER_PAGINA`), met Vorige en Volgende die het filter meenemen. `LIMIT` en `OFFSET` zijn gecaste gehele getallen die uit onze eigen berekening komen (niet uit de URL).
+- **Alleen reserveringen vanaf vandaag.** De lijst toont de reserveringen van vandaag en later. Reserveringen van dagen die voorbij zijn, worden niet meer getoond, ook niet bij zoeken. De reservering van vandaag blijft zichtbaar, ook als de tijd al voorbij is. De rijen blijven wel in de database: er wordt niets verwijderd. Via een oude link (`reserveringen.php?id=...`) is het detail nog steeds te openen. Boven de lijst staat een korte uitleg hierover.
+- **Geen filters en geen pagina's.** Er is alleen een zoekveld (GET-formulier, dus als link te bewaren, en zonder CSRF-token omdat zoeken niets wijzigt) met de knop Zoeken. Is er een zoekterm, dan staat er ook een link Alles tonen. Alle reserveringen die voldoen staan onder elkaar, zonder limiet. Is er niets gevonden, dan staat er "Geen reserveringen gevonden.". `medewerkerZoekterm()` maakt van de GET-waarde een nette tekst (geen array, spaties weg, maximaal 50 tekens).
+- **Zoeken** (`medewerkerZoekReserveringen()`): op naam (naam van de gast of van het account, ook "voornaam achternaam" samen), e-mailadres of telefoonnummer (van het account of van de gast). Een deel van de tekst is genoeg. Op reserveringsnummer zoeken kan niet. De SQL wordt opgebouwd uit vaste stukjes met een `?` per waarde. De zoekterm gaat door `medewerkerLikeEscape()`: `%` en `_` zijn in LIKE jokertekens, daarom krijgen ze een escape-teken `|` (`LIKE ? ESCAPE '|'`). Zoeken op `%` vindt dus geen alles-rij. Lijkt de zoekterm op een telefoonnummer (alleen cijfers, spaties, streepjes, haakjes en een plus), dan maakt `medewerkerTelefoonKern()` er alleen de cijfers van, zonder landcode en nul vooraan: `06 12345678`, `0612345678` en `+31 6 12345678` worden allemaal `612345678`. In de database worden spaties, streepjes, haakjes en plus uit het nummer gehaald voordat er vergeleken wordt, dus het maakt niet uit hoe het nummer is opgeslagen.
+- **Volgorde:** op datum, starttijd en baan (`ORDER BY r.datum, r.start_uur, b.nummer`). Het filter op de datum is `r.datum >= vandaag`; de datum van vandaag geeft de pagina mee als tekst.
 
 ## Detail
 
@@ -102,7 +103,7 @@ De GET naar het bevestigingsscherm wijzigt niets: alleen de POST met token annul
 - **Rolcontrole:** `beveiligPagina($pdo, 'medewerker')`: niet ingelogd gaat naar inloggen, een klant krijgt 403, medewerker en beheerder mogen.
 - **CSRF:** elke POST (wijzigen en annuleren) begint met `controleerCsrf()`; de formulieren bevatten `csrfVeld()`.
 - **Alleen POST wijzigt.** Elke GET (lijst, detail, formulier, bevestigingsscherm) leest alleen.
-- **Prepared statements:** alle SQL met `?`. De filter-SQL is opgebouwd uit vaste stukjes, de waarden gaan apart mee.
+- **Prepared statements:** alle SQL met `?`. De zoek-SQL is opgebouwd uit vaste stukjes, de waarden gaan apart mee.
 - **XSS:** alle uitvoer met `e()`: ook namen, opmerking en de zoekterm in het zoekveld.
 - **Id altijd casten:** het id moet door de regex en wordt `(int)`; `abc`, `0`, `-1` en `id[]=1` geven 404.
 - **LIKE-escape:** `%` en `_` in de zoekterm zijn gewone tekens.
@@ -110,20 +111,21 @@ De GET naar het bevestigingsscherm wijzigt niets: alleen de POST met token annul
 
 ## Bij welke testcases uit `06-testplan.md` hoort dit
 
-TC-18 (lijst en filters), TC-19 (details), TC-20 (wijzigen opties en opmerking), TC-21 (gasten wijzigen), TC-22 (XSS), TC-23 (contactgegevens wijzigen), TC-37 (geen 24-uursgrens), TC-38 en TC-39 (verplaatsen en bezet tijdstip, via Wijzigen), TC-40 (annuleren), TC-41 en TC-42 (geannuleerd of verleden niet wijzigbaar), TC-43 (CSRF), TC-44 (SQL-injectie in zoekterm en id), TC-45 (klant krijgt 403), TC-46 (404 bij onbekend of ongeldig id), TC-47 (GET wijzigt niets). Unittests: UT-44 t/m UT-48 en MW-72 t/m MW-82, DB-26 t/m DB-50.
+TC-18 (lijst en zoeken), TC-19 (details), TC-20 (wijzigen opties en opmerking), TC-21 (gasten wijzigen), TC-22 (XSS), TC-23 (contactgegevens wijzigen), TC-37 (geen 24-uursgrens), TC-38 en TC-39 (verplaatsen en bezet tijdstip, via Wijzigen), TC-40 (annuleren), TC-41 en TC-42 (geannuleerd of verleden niet wijzigbaar), TC-43 (CSRF), TC-44 (SQL-injectie in zoekterm en id), TC-45 (klant krijgt 403), TC-46 (404 bij onbekend of ongeldig id), TC-47 (GET wijzigt niets). Unittests: UT-44 t/m UT-48 en MW-72 t/m MW-82, DB-26 t/m DB-50.
 
 Afwijkingen van het testplan (ontwerpkeuzes, de testcases zelf zijn niet aangepast):
 - **Geen succesmeldingen** (TC-20 noemt er een): na opslaan of annuleren sta je op het detail en zie je daar het resultaat. Foutmeldingen blijven.
 - **Geen knop "Verplaatsen"** (TC-38): verplaatsen is Wijzigen van datum, tijd of baan, in een formulier.
 - **Geen uitgeschakelde velden** (TC-41): bij een geannuleerde of begonnen reservering is er geen formulier en geen knop; een nagemaakte POST krijgt een foutmelding.
-- **`filterReserveringen()` (UT-48)** is er niet als losse functie: het filteren gebeurt in SQL (anders kan de paginering niet werken). UT-48 test daarom `medewerkerZoekReserveringen()` met de database, plus de pure `medewerkerNormaliseerFilter()`.
+- **`filterReserveringen()` (UT-48)** is er niet als losse functie: het zoeken gebeurt in SQL. UT-48 test daarom `medewerkerZoekReserveringen()` met de database, plus de pure `medewerkerZoekterm()` en `medewerkerTelefoonKern()`.
+- **Geen filters en geen paginering meer** (TC-18 is daarop aangepast): alleen zoeken, en alleen reserveringen vanaf vandaag.
 - **TC-46 "zonder id"** geeft bij ons de lijst (dat is de hoofdweergave), geen 404. Onbekende of ongeldige id's geven wel 404.
 - Telefoon zonder e-mail (TC-23 stap 2): bij een gast is alleen het telefoonnummer verplicht, e-mail niet.
 
 ## Demo-aanwijzing
 
 1. Log in als medewerker (zie README voor de testaccounts) en open **Reserveringen**: lijst vanaf vandaag, kaart van Jeroen met telefoonnummer.
-2. Kies status **Geannuleerd**: Sanne's reservering, grijs met een rode badge. Zoek op `Jeroen` en op een deel van het nummer.
+2. Sanne's reservering staat er ook in: grijs met een rode badge (geannuleerd blijft zichtbaar). Zoek op `Jeroen`, op een deel van het nummer (ook met spaties of +31) en op een e-mailadres. Klik op Alles tonen.
 3. Open Jeroen (Details). Klik **Wijzigen**, zet volwassenen op 9: foutmelding bij het veld. Zet een tijdstip op een bezette baan: "al bezet". Schuif hem een uur op: dat lukt (eigen slot wordt genegeerd) en de prijs verandert.
 4. Klik **Annuleren**, eerst **Terug**, daarna **Ja, annuleren**. Het detail toont Geannuleerd, wanneer en door wie; de knoppen zijn weg.
 5. Open de **Bezetting** van die dag: het uur is weer "Vrij" en je kunt opnieuw boeken. Laat in de database zien dat de rij nog bestaat (`SELECT id, status, geannuleerd_op FROM reserveringen`).

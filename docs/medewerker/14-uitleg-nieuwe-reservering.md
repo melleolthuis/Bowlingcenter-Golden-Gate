@@ -4,21 +4,26 @@ Eis 15: *"Als medewerker wil ik reserveringen kunnen aanmaken, zodat ik klanten 
 
 | Bestand | Rol |
 |---|---|
-| `reservering_nieuw.php` | De pagina: formulier, controle, samenvatting, opslaan |
-| `includes/medewerker_functies.php` | Alle regels en SQL (onderaan, onder "Nieuwe reservering") |
+| `reservering_nieuw.php` | Het formulier: stap 1 (wie) en stap 2 (wanneer en waar) |
+| `reservering_nieuw_controleren.php` | Stap 3: samenvatting en "Bevestigen en opslaan" |
+| `includes/medewerker_functies.php` | Alle regels en SQL (onderaan: de concept-helpers `medewerkerConcept...` en `medewerker...SessieConcept`) |
 | `css/medewerker.css` | Een paar regels onderaan (`.res-...`) |
-| `tests/medewerker_test.php` | MW-32 t/m MW-70 (zonder database) en DB-11 t/m DB-25 (met database) |
+| `tests/medewerker_test.php` | MW-32 t/m MW-70 (zonder database), MC-01 t/m MC-17 (concept, zonder database), DB-11 t/m DB-25 en MC-20 t/m MC-26 (met database) |
 
 ## Stappen van formulier tot opslaan
 
-1. **Toegang.** `beveiligPagina($pdo, 'medewerker')`: niet ingelogd gaat naar inloggen, een klant krijgt 403, medewerker en beheerder mogen.
-2. **Beginwaarden.** `bezetting.php` linkt met `?datum=&baan=&uur=&uren=`. De pagina leest die met `getWaarde()` en vult het formulier voor. Rommel in de URL valt terug op een standaardwaarde.
-3. **Formulier in drie delen:** (1) Wie, (2) Wanneer en waar, (3) Controleren. Er zijn twee knoppen met `name="actie"`: *Controleren en prijs tonen* en *Bevestigen en opslaan*.
-4. **Controleren (POST).** Eerst `controleerCsrf()`. Dan controleert de server alles: `medewerkerValideerContact()` en `medewerkerValideerReservering()` (die gebruikt `valideerTijdslot()` en `valideerGasten()` uit `regels.php`). Bij fouten staat de foutmelding bij het veld en blijft alles ingevuld. Zonder fouten verschijnt de donkere samenvatting met tarief per uur, totaalprijs (`berekenPrijs()`), de melding magic bowlen en de knop Bevestigen. Er is bewust geen JavaScript: de prijs komt van de server, dus altijd gelijk aan wat wordt opgeslagen.
-5. **Opslaan (POST).** Alles wordt opnieuw gecontroleerd (de knop kan met een nagemaakt formulier worden omzeild). Dan `medewerkerMaakReservering()`.
-6. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), een redirect (Post/Redirect/Get) naar het detail, zonder succesmelding: de nieuwe reservering staat meteen in het rooster. Sinds `reserveringen.php` klaar is, stuurt de pagina door naar `reserveringen.php?id=<nieuw id>`: je ziet meteen het detail van de reservering (zie `15-uitleg-reserveringen.md`).
+De nieuwe reservering gaat in drie stappen over twee pagina's. Dit werkt hetzelfde als bij de klant (`reserveren.php` en `reserveren_controleren.php`).
 
-Een medewerker heeft geen 24-uursgrens (die geldt alleen voor klanten, `klantMagWijzigen`), maar een tijdslot in het verleden wordt geweigerd door `valideerTijdslot()`. Kinderen op een baan zonder hekjes geeft alleen een waarschuwing.
+1. **Toegang.** Beide pagina's beginnen met `beveiligPagina($pdo, 'medewerker')`: niet ingelogd gaat naar inloggen, een klant krijgt 403, medewerker en beheerder mogen.
+2. **Beginwaarden.** `bezetting.php` linkt met `?datum=&baan=&uur=&uren=`. `reservering_nieuw.php` leest die met `getWaarde()` en vult het formulier voor. Rommel in de URL valt terug op een standaardwaarde.
+3. **Formulier (`reservering_nieuw.php`).** Twee delen: (1) Wie, (2) Wanneer en waar. Eén knop: *Verder naar controleren*. Na het versturen (POST) komt eerst `controleerCsrf()`. Dan controleert de server alles in `medewerkerValideerConcept()`: `medewerkerValideerContact()`, `medewerkerValideerReservering()` (die gebruikt `valideerTijdslot()` en `valideerGasten()` uit `regels.php`), bestaat de gekozen klant echt, en is de gekozen baan vrij (of is er bij "automatisch" minstens een vrije baan). Bij fouten blijft het formulier staan met de foutmeldingen bij de velden en blijft alles ingevuld.
+4. **Concept en redirect.** Zonder fouten bewaart de pagina de waarden als *concept* in `$_SESSION` (alleen bekende, gevalideerde velden; de prijs staat er bewust niet in) en stuurt door naar `reservering_nieuw_controleren.php` (Post/Redirect/Get). De sessiehelpers zijn gedeeld met de klant (`medewerkerBewaarSessieConcept()`, `...Lees...`, `...Neem...`, `...Wis...`); elke kant heeft een eigen sleutel.
+5. **Controleren (`reservering_nieuw_controleren.php`, GET).** De pagina leest het concept en controleert alles opnieuw, want de beschikbaarheid kan veranderd zijn. Dan de donkere samenvatting: klant of gast, telefoon, dag, tijd, baan (of "Automatisch (vrij: ...)"), gasten, snackpakket, tarief per uur, totaalprijs (`berekenPrijs()`), de melding magic bowlen en eventuele waarschuwingen over kinderen en hekjes. Er is geen concept? Dan stuurt de pagina terug naar het formulier. Er is bewust geen JavaScript: de prijs komt van de server, dus altijd gelijk aan wat wordt opgeslagen.
+6. **Terug en aanpassen.** Een link naar `reservering_nieuw.php?aanpassen=1`. Het formulier vult zich dan met het concept, ook de keuze zonder of met account en de gekozen klant.
+7. **Bevestigen (POST).** Eerst CSRF. Het concept wordt uit de sessie gehaald en **meteen gewist**, voordat er iets wordt opgeslagen: een tweede klik vindt geen concept meer en maakt dus geen tweede reservering. Daarna wordt alles opnieuw gecontroleerd en volgt `medewerkerMaakReservering()` met `gemaakt_door` = de ingelogde medewerker. Is de baan intussen bezet (`BaanBezetException` of een fout bij het opnieuw controleren), dan komt het concept terug in de sessie en ga je met een foutmelding naar het formulier (`?aanpassen=1`), waar alles nog is ingevuld.
+8. **Daarna.** Eventueel een bevestigingsmail via `verstuurMail()` (naar `gast_email` of het account-adres), dan een redirect naar `reserveringen.php?id=<nieuw id>`: je ziet meteen het detail van de reservering (zie `15-uitleg-reserveringen.md`), zonder succesmelding.
+
+Een medewerker heeft geen 24-uursgrens (die geldt alleen voor klanten, `klantMagWijzigen`), maar een tijdslot in het verleden of meer dan 6 maanden vooruit wordt geweigerd door `valideerTijdslot()`. Kinderen op een baan zonder hekjes geeft alleen een waarschuwing, op de controlepagina (`medewerkerConceptWaarschuwingen()`).
 
 ## Overlapcontrole en transactie
 
@@ -45,13 +50,13 @@ CSRF-token op elke POST, prepared statements, rolcontrole, `e()`, de prijs komt 
 
 ## Bij welke testcases uit `06-testplan.md` hoort dit
 
-TC-24 (klant met account), TC-25 (zonder account, naam en telefoon), TC-26 en TC-27 (overlap en aansluitend), TC-28 t/m TC-31 (gasten), TC-32 en TC-33 (openingstijden, magic), TC-34 (prijzen over 18:00), TC-35 (datums), TC-36 (gelijktijdig, FOR UPDATE), TC-37 (geen 24-uursgrens), TC-22 (XSS), TC-43 (CSRF), TC-48 (360 px). Unittests: zie hierboven (MW-32 t/m MW-70, DB-11 t/m DB-25).
+TC-24 (klant met account), TC-25 (zonder account, naam en telefoon), TC-26 en TC-27 (overlap en aansluitend), TC-28 t/m TC-31 (gasten), TC-32 en TC-33 (openingstijden, magic), TC-34 (prijzen over 18:00), TC-35 (datums), TC-36 (gelijktijdig, FOR UPDATE), TC-37 (geen 24-uursgrens), TC-22 (XSS), TC-43 (CSRF), TC-48 (360 px). Unittests: zie hierboven.
 
 ## Demo-aanwijzing
 
 1. Log in als medewerker (zie README voor de testaccounts) en open Bezetting. Klik op een vrij vak: het formulier is al voorgevuld.
-2. Kies "zonder account", vul naam en telefoon in (probeer ook `abc`) en klik Controleren: let op de prijs per uur (28,00 en 33,50 over 18:00 in het weekend).
-3. Bevestig; de reservering staat in het rooster. Boek hetzelfde slot nog eens: "Deze baan is al bezet". Boek 16-18 na 14-16: dat mag.
+2. Kies "zonder account", vul naam en telefoon in (probeer ook `abc`) en klik *Verder naar controleren*: let op de prijs per uur (28,00 en 33,50 over 18:00 in het weekend).
+3. Klik *Terug en aanpassen* (alles staat nog ingevuld) en daarna weer verder. Bevestig; je ziet het detail van de reservering. Boek hetzelfde slot nog eens: "Baan .. is al bezet" bij het formulier. Boek 16-18 na 14-16: dat mag.
 4. Laat in de database (`reserveringen`) `gast_naam`, `gast_telefoon` en `gemaakt_door` zien, en de mail in `uitgaande_mail`.
 
 ## Wijzigingen na feedback
@@ -74,3 +79,8 @@ Hoe het werkt: elk blok heeft `data-soort="gast"` of `data-soort="account"`. De 
 ### Aanpassing: gedeeld formulierdeel (reserveren en wijzigen)
 
 Deel 2 ("Wanneer en waar": datum, tijd, baan, gasten, snackpakket, feest, opmerking) staat nu in `includes/medewerker_reservering_formulier.php` als functie `toonReserveringVelden($w, $fouten, $banen, $nieuw)`. `reservering_nieuw.php` en het wijzigformulier in `reserveringen.php` gebruiken dezelfde functie, zodat de velden maar op een plek staan. Met `$nieuw = true` is er de keuze "Automatisch" en "Alleen hekjes"; bij wijzigen kies je een vaste baan. Ook `gekozen()` verhuisde daarheen. Het gedrag van deze pagina is niet veranderd (alle tests slagen).
+
+
+### Aanpassing: aparte controlepagina (2026-12-09)
+
+Stap 3 "Controleren" stond eerst onder het formulier, met twee knoppen (*Controleren en prijs tonen* en *Bevestigen en opslaan*) en een verborgen opslagactie. Nu is het een aparte pagina, `reservering_nieuw_controleren.php`, met het concept in de sessie ertussen (zie de stappen hierboven). Voordelen: bij een herlaad of dubbele klik ontstaat geen tweede reservering, en "Terug en aanpassen" behoudt alle waarden. De regels (validatie, prijs, overlapcontrole, mail) zijn niet veranderd. De generieke sessiehelpers staan in `medewerker_functies.php` en worden ook door `klant_functies.php` gebruikt.
