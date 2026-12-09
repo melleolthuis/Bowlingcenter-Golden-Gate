@@ -78,7 +78,7 @@ Alles hangt aan een **reservering**: spelers, games en scores horen altijd bij Ã
 | Naam verplicht | minimaal 1 teken | "Vul de naam van de speler in." |
 | Naam niet te lang | maximaal 60 tekens (past in de database) | "De naam mag maximaal 60 tekens hebben." |
 | Geen dubbele naam | hoofdletters tellen niet mee (Tim = tim) | "Er staat al een speler met deze naam in de lijst." |
-| Maximaal aantal spelers | 12 per reservering (`MAX_SPELERS_PER_RESERVERING` in `config.php`) | "Er kunnen maximaal 12 spelers bij een reservering." |
+| Maximaal aantal spelers | 10 per reservering (`MAX_SPELERS_PER_RESERVERING` in `config.php`) | "Er kunnen maximaal 10 spelers bij een reservering." |
 | Geannuleerde reservering | alleen bekijken, geen formulier en geen verwijderknoppen | "Deze reservering is geannuleerd. Je kunt de spelers alleen bekijken." |
 
 Dubbele namen zijn niet toegestaan omdat de scores per speler worden getoond: met twee keer "Tim" weet niemand meer welke score bij wie hoort.
