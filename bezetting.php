@@ -66,7 +66,6 @@ require __DIR__ . '/includes/header.php';
 
     <!-- Het rooster: banen onder elkaar, uren naast elkaar -->
     <h2>Rooster</h2>
-    <p class="hulp">Een groen blok is gereserveerd (met de naam van de klant). Tik op een naam voor de details of op &laquo;Vrij&raquo; om direct te boeken. Baan 7 en 8 hebben hekjes. Op een smal scherm schuif je het rooster zijwaarts voor de latere uren.</p>
     <div class="tabel-wrap bezetting-wrap" tabindex="0" role="region" aria-label="Rooster van de banen, scroll zijwaarts voor alle uren">
         <table class="bezetting-tabel">
             <caption class="sr-only">Bezetting per baan en per uur op <?= e(dagNaam($datum)) ?> <?= e(formatDatum($datum)) ?></caption>
@@ -103,7 +102,6 @@ require __DIR__ . '/includes/header.php';
             </tbody>
         </table>
     </div>
-    <p class="hulp">Geannuleerde reserveringen staan niet in het rooster. Een uur dat al geweest is, kun je niet meer boeken.</p>
 
     <!-- Alleen een knop voor een nieuwe reservering op de gekozen dag -->
     <p class="bezetting-nieuw"><a class="knop knop-primair" href="reservering_nieuw.php?datum=<?= e($datum) ?>">Nieuwe reservering</a></p>
