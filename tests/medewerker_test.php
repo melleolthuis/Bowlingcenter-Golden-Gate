@@ -171,10 +171,19 @@ controleer('MW-68', 'reservering: opmerking 500 goed, 501 te lang', [[], ['opmer
 controleer('MW-69', 'reservering: tekst bij aantal volwassenen geeft een fout', ['volwassenen'], $fout(['volwassenen' => 'abc']));
 controleer('MW-71', 'feest: beide samen geeft een fout, een van de twee of geen is goed', [['feest'], [], [], []],
     [$fout(['kinderpartij' => '1', 'vrijgezellenfeest' => '1']), $fout(['kinderpartij' => '1']), $fout(['vrijgezellenfeest' => '1']), $fout([])]);
-controleer('MW-70', 'bevestigingsmail bevat datum, baan en prijs', [true, true, true], (function () {
-    $t = medewerkerBevestigingsTekst('Piet', ['datum' => '2030-01-12', 'start_uur' => 17, 'uren' => 2, 'baan_nummer' => 3, 'volwassenen' => 4, 'kinderen' => 0, 'snackpakket' => 'basis', 'prijs' => 61.5]);
-    return [str_contains($t, '12-01-2030'), str_contains($t, 'Baan: 3'), str_contains($t, '61,50')];
-})());
+$mailReservering = ['id' => 42, 'datum' => '2030-01-12', 'start_uur' => 17, 'uren' => 2, 'baan_nummer' => 3, 'volwassenen' => 4, 'kinderen' => 0, 'snackpakket' => 'basis', 'kinderpartij' => false, 'vrijgezellenfeest' => false, 'prijs' => 61.5];
+$mailTekst = medewerkerBevestigingsTekst('Piet', $mailReservering);
+controleer('MW-70', 'bevestigingsmail bevat datum, baan en prijs', [true, true, true],
+    [str_contains($mailTekst, '12-01-2030'), str_contains($mailTekst, 'Baannummer: 3'), str_contains($mailTekst, '61,50')]);
+$mailHtml = medewerkerBevestigingsHtml('<Piet>', $mailReservering);
+controleer('MW-83', 'HTML-mail bevat bevestiging, logo, details en escaped naam',
+    [true, true, true, true],
+    [
+        str_contains($mailHtml, 'Je reservering is bevestigd'),
+        str_contains($mailHtml, 'cid:golden-gate-logo'),
+        str_contains($mailHtml, 'Aantal bowlingbanen'),
+        str_contains($mailHtml, '&lt;Piet&gt;'),
+    ]);
 
 // --- Reserveringen bekijken, wijzigen en annuleren (pure functies) ---
 // $nu = maandag 2030-01-07 12:00

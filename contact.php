@@ -32,9 +32,23 @@ if (isPost()) {
     if ($fouten === []) {
         $stmt = $pdo->prepare('INSERT INTO contactberichten (naam, email, onderwerp, bericht) VALUES (?, ?, ?, ?)');
         $stmt->execute([$invoer['naam'], $invoer['email'], $invoer['onderwerp'], $invoer['bericht']]);
-        verstuurMail($pdo, CONTACT_EMAIL, 'Contactformulier: ' . $invoer['onderwerp'],
-            "Van: {$invoer['naam']} <{$invoer['email']}>\n\n{$invoer['bericht']}");
-        zetMelding('succes', 'Bedankt voor je bericht! We nemen zo snel mogelijk contact met je op.');
+        try {
+            $mailVerzonden = verstuurMail(
+                $pdo,
+                CONTACT_EMAIL,
+                'Contactformulier: ' . $invoer['onderwerp'],
+                "Van: {$invoer['naam']} <{$invoer['email']}>\n\n{$invoer['bericht']}"
+            );
+        } catch (Throwable) {
+            error_log('E-mailmelding van contactbericht kon niet worden verwerkt.');
+            $mailVerzonden = false;
+        }
+        zetMelding(
+            $mailVerzonden ? 'succes' : 'waarschuwing',
+            $mailVerzonden
+                ? 'Bedankt voor je bericht! We nemen zo snel mogelijk contact met je op.'
+                : 'Je bericht is opgeslagen, maar de e-mailmelding kon niet worden verzonden.'
+        );
         stuurDoor('contact.php');
     }
 }

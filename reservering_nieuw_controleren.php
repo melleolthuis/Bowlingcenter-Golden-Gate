@@ -39,12 +39,20 @@ if (isPost()) {
     // Bevestigingsmail als er een e-mailadres is (gast_email of het account); een mailfout mag de reservering niet ongedaan maken
     $gegevens = medewerkerConceptNaarGegevens($medewerkerId, $w);
     $mailAan = $gegevens['gast_email'] ?? ($klant['email'] ?? null);
-    if ($mailAan !== null) {
+    if ($mailAan !== null && $mailAan !== '') {
         $naam = $gegevens['gast_naam'] ?? ($klant['voornaam'] . ' ' . $klant['achternaam']);
         try {
-            verstuurMail($pdo, $mailAan, 'Bevestiging van je reservering', medewerkerBevestigingsTekst($naam, $r));
+            verstuurMail(
+                $pdo,
+                $mailAan,
+                'Bevestiging van je reservering',
+                medewerkerBevestigingsTekst($naam, $r),
+                $nieuwId,
+                medewerkerBevestigingsHtml($naam, $r)
+            );
         } catch (Throwable $e) {
-            // bewust niets loggen: de mail bevat persoonsgegevens
+            // Een mailfout maakt de reservering niet ongedaan; log geen persoonsgegevens.
+            error_log('Bevestigingsmail kon niet worden verwerkt.');
         }
     }
     // Geen succesmelding: je ziet direct het detail van de nieuwe reservering
