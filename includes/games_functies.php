@@ -114,6 +114,79 @@ function gamesGames(PDO $pdo, int $reserveringId): array
     return $stmt->fetchAll();
 }
 
+// --- Eis 9: games toevoegen en verwijderen --------------------------------------
+
+/**
+ * Het volgnummer voor een nieuwe game (zonder database, getest in tests/games_test.php).
+ * $volgnummers zijn de volgnummers van de games die er al zijn.
+ * Geeft null als het maximum (MAX_GAMES_PER_RESERVERING) al bereikt is.
+ */
+function gamesVolgendeVolgnummer(array $volgnummers): ?int
+{
+    if (count($volgnummers) >= MAX_GAMES_PER_RESERVERING) {
+        return null;
+    }
+    return $volgnummers === [] ? 1 : max(array_map('intval', $volgnummers)) + 1;
+}
+
+/**
+ * Nieuwe volgnummers na het verwijderen van een game, zodat de games weer 1, 2, 3 ... heten
+ * (zonder database, getest). $games op volgorde van volgnummer. Geeft alleen de games die
+ * een ander nummer krijgen: [game_id => nieuw volgnummer].
+ */
+function gamesHernummer(array $games): array
+{
+    $wijzigingen = [];
+    $nummer = 1;
+    foreach ($games as $game) {
+        if ((int) $game['volgnummer'] !== $nummer) {
+            $wijzigingen[(int) $game['id']] = $nummer;
+        }
+        $nummer++;
+    }
+    return $wijzigingen;
+}
+
+/** Voegt een game toe. Geeft het nieuwe volgnummer, of null als er al het maximum aan games is. */
+function gamesVoegGameToe(PDO $pdo, int $reserveringId): ?int
+{
+    $volgnummer = gamesVolgendeVolgnummer(array_column(gamesGames($pdo, $reserveringId), 'volgnummer'));
+    if ($volgnummer === null) {
+        return null;
+    }
+    $stmt = $pdo->prepare('INSERT INTO games (reservering_id, volgnummer) VALUES (?, ?)');
+    $stmt->execute([$reserveringId, $volgnummer]);
+    return $volgnummer;
+}
+
+/**
+ * Verwijdert een game van deze reservering; de scores gaan mee (ON DELETE CASCADE).
+ * Daarna worden de overige games opnieuw genummerd. Alles in één transactie.
+ * Geeft false als de game niet bij deze reservering hoort.
+ */
+function gamesVerwijderGame(PDO $pdo, int $reserveringId, int $gameId): bool
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('DELETE FROM games WHERE id = ? AND reservering_id = ?');
+        $stmt->execute([$gameId, $reserveringId]);
+        if ($stmt->rowCount() === 0) {
+            $pdo->rollBack();
+            return false;
+        }
+        // Van laag naar hoog: dan is het nieuwe nummer altijd vrij (UNIQUE-sleutel).
+        $hernummer = $pdo->prepare('UPDATE games SET volgnummer = ? WHERE id = ? AND reservering_id = ?');
+        foreach (gamesHernummer(gamesGames($pdo, $reserveringId)) as $id => $nummer) {
+            $hernummer->execute([$nummer, $id, $reserveringId]);
+        }
+        $pdo->commit();
+        return true;
+    } catch (Throwable $fout) {
+        $pdo->rollBack();
+        throw $fout;
+    }
+}
+
 /** Alle scores van een reservering als [game_id][speler_id] => punten. */
 function gamesScores(PDO $pdo, int $reserveringId): array
 {

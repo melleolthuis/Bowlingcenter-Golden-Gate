@@ -49,5 +49,17 @@ controleer('GT-18', 'beste score speler 10 = 155', 155, $st[10]['beste']);
 controleer('GT-19', 'speler 11 heeft 1 game gespeeld', 1, $st[11]['aantal']);
 controleer('GT-20', 'speler zonder scores: totaal 0, geen beste', [0, null], [$st[12]['totaal'], $st[12]['beste']]);
 
+// Eis 9: games toevoegen en verwijderen
+controleer('GT-21', 'eerste game krijgt nummer 1', 1, gamesVolgendeVolgnummer([]));
+controleer('GT-22', 'na game 1 en 2 komt game 3', 3, gamesVolgendeVolgnummer([1, 2]));
+controleer('GT-23', 'nummers als tekst (uit de database) werken ook', 3, gamesVolgendeVolgnummer(['1', '2']));
+controleer('GT-24', 'bij het maximum kan er geen game bij', null, gamesVolgendeVolgnummer(range(1, MAX_GAMES_PER_RESERVERING)));
+controleer('GT-25', 'een plek vrij: game mag erbij', MAX_GAMES_PER_RESERVERING, gamesVolgendeVolgnummer(range(1, MAX_GAMES_PER_RESERVERING - 1)));
+controleer('GT-26', 'game 1 verwijderd: 2 wordt 1 en 3 wordt 2', [21 => 1, 22 => 2],
+    gamesHernummer([['id' => 21, 'volgnummer' => 2], ['id' => 22, 'volgnummer' => 3]]));
+controleer('GT-27', 'laatste game verwijderd: niets hernummeren', [],
+    gamesHernummer([['id' => 20, 'volgnummer' => 1], ['id' => 21, 'volgnummer' => 2]]));
+controleer('GT-28', 'geen games over: niets hernummeren', [], gamesHernummer([]));
+
 echo "\n$gelukt geslaagd, $mislukt mislukt\n";
 exit($mislukt === 0 ? 0 : 1);
