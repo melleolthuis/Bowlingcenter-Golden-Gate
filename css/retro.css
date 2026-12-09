@@ -246,3 +246,38 @@ input[type="number"], select, textarea { border: 3px solid var(--zwart); border-
 .gebruiker-chip:hover, .knop-uitloggen:hover { background: #ffb800; color: var(--zwart); }
 .gebruiker-chip .chip-naam { color: var(--zwart); }
 .gebruiker-chip .chip-rol { background: var(--zwart); color: var(--wit); }
+
+/* ---------- Inloggen en registreren in het midden ---------- */
+.inlog-pagina { text-align: center; }
+.inlog-pagina .formulier { max-width: 440px; margin-left: auto; margin-right: auto; text-align: left; }
+.inlog-pagina .melding { max-width: 440px; margin-left: auto; margin-right: auto; text-align: left; }
+.inlog-pagina .knop { width: 100%; }
+.inlog-pagina .formulier + p { margin-top: 1.25rem; }
+
+/* Schakelaar "Alleen een baan met hekjes" */
+.hekjes-schakelaar { display: flex; align-items: center; gap: .9rem; cursor: pointer; min-height: 56px; padding: .6rem .9rem; margin: .5rem 0 1rem; background: var(--geel-licht); border: 3px solid var(--zwart); border-radius: 8px; box-shadow: 4px 4px 0 var(--zwart); position: relative; }
+.hekjes-schakelaar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.schakelaar-knop { flex: none; width: 56px; height: 30px; background: var(--wit); border: 3px solid var(--zwart); border-radius: 999px; position: relative; transition: background .15s; }
+.schakelaar-knop::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: var(--zwart); border-radius: 50%; transition: transform .15s; }
+.hekjes-schakelaar input:checked + .schakelaar-knop { background: var(--rood); }
+.hekjes-schakelaar input:checked + .schakelaar-knop::after { transform: translateX(26px); background: var(--wit); }
+.hekjes-schakelaar input:focus-visible + .schakelaar-knop { outline: 3px solid var(--zwart); outline-offset: 3px; }
+.schakelaar-tekst { display: flex; flex-direction: column; text-align: left; }
+.schakelaar-tekst small { color: var(--zwart); opacity: .75; }
+
+/* Schakelaar: gele achtergrond, rode schakelaar */
+.hekjes-schakelaar { background: var(--geel); color: var(--zwart); }
+.hekjes-schakelaar input:checked + .schakelaar-knop { background: var(--rood); }
+.hekjes-schakelaar input:checked + .schakelaar-knop::after { background: var(--wit); }
+.schakelaar-tekst small { color: var(--zwart); opacity: .8; }
+
+/* Zoekbalk reserveringen */
+.zoekbalk { margin: 1rem 0 1.25rem; padding: 1rem; background: var(--geel); border: 3px solid var(--zwart); border-radius: 10px; box-shadow: 5px 5px 0 var(--zwart); }
+.zoekbalk-label { display: block; margin-bottom: .5rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: .9rem; }
+.zoekbalk-rij { display: flex; flex-wrap: wrap; gap: .6rem; align-items: stretch; }
+.zoekbalk-invoer { position: relative; flex: 1 1 260px; }
+.zoekbalk-icoon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--zwart); pointer-events: none; }
+.zoekbalk-invoer input { width: 100%; height: 100%; min-height: 48px; padding: .6rem .9rem .6rem 2.8rem; font-size: 1.05rem; background: var(--wit); border: 3px solid var(--zwart); border-radius: 8px; box-sizing: border-box; }
+.zoekbalk-invoer input:focus { outline: 3px solid var(--rood); outline-offset: 2px; }
+.zoekbalk .knop { min-height: 48px; }
+.zoekbalk-alles { background: var(--wit); color: var(--zwart); border: 3px solid var(--zwart); }

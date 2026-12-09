@@ -418,5 +418,12 @@ if ($pdo !== null) {
     }
 }
 
+// --- Alleen hekjes: baan zonder hekjes wordt automatisch ---
+$hb = [['nummer' => 1, 'hekjes' => 0], ['nummer' => 7, 'hekjes' => 1]];
+controleer('MW-90', 'hekjes aan + baan 1 (geen hekjes): wordt automatisch', '0', medewerkerPasBaanAan(['baan' => '1', 'alleen_hekjes' => '1'], $hb)['baan']);
+controleer('MW-90', 'hekjes aan + baan 7 (hekjes): blijft 7', '7', medewerkerPasBaanAan(['baan' => '7', 'alleen_hekjes' => '1'], $hb)['baan']);
+controleer('MW-90', 'hekjes uit + baan 1: blijft 1', '1', medewerkerPasBaanAan(['baan' => '1', 'alleen_hekjes' => ''], $hb)['baan']);
+controleer('MW-90', 'hekjes aan + automatisch: blijft 0', '0', medewerkerPasBaanAan(['baan' => '0', 'alleen_hekjes' => '1'], $hb)['baan']);
+
 printf("\n%d geslaagd, %d mislukt\n", $gelukt, $mislukt);
 exit($mislukt === 0 ? 0 : 1);
