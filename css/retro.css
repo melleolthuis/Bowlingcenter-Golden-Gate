@@ -106,3 +106,178 @@ input[type="number"], select, textarea { border: 3px solid var(--zwart); border-
     .nieuwe-reservering .res-drie { grid-template-columns: 1fr; }
     .nieuwe-reservering .res-deel { box-shadow: 4px 4px 0 var(--zwart); }
 }
+
+/* ---------- Controlepagina's (reserveren_controleren.php en reservering_nieuw_controleren.php) ---------- */
+/* Alles netjes in het midden, knoppen onder elkaar */
+.controle-pagina { text-align: center; }
+.controle-pagina h1 { margin-left: auto; margin-right: auto; }
+.controle-pagina .melding,
+.controle-pagina > .samenvatting,
+.controle-pagina form { max-width: 560px; margin-left: auto; margin-right: auto; }
+.controle-pagina > .samenvatting { text-align: left; }
+.controle-pagina .knoppenrij { flex-direction: column; align-items: stretch; margin: 1.25rem 0 0; }
+.controle-pagina .knoppenrij .knop { flex: 0 0 auto; width: 100%; }
+
+/* ---------- Reserveerpagina's (formulier en bevestiging) in het midden ---------- */
+.reservering-pagina > h1, .reservering-pagina > .hulp { text-align: center; }
+.reservering-pagina .nieuwe-reservering,
+.reservering-pagina > .samenvatting,
+.reservering-pagina > .melding,
+.reservering-pagina > .knoppenrij { max-width: 680px; margin-left: auto; margin-right: auto; }
+.reservering-pagina > .samenvatting, .reservering-pagina > .melding { text-align: left; }
+.reservering-pagina > .knoppenrij { flex-direction: column; align-items: stretch; }
+.reservering-pagina > .knoppenrij .knop { flex: 0 0 auto; width: 100%; }
+.reservering-pagina > p:last-of-type:not(.hulp) { text-align: center; margin-top: 1.25rem; }
+
+/* ---------- Footer in het midden ---------- */
+.voet .container { text-align: center; }
+.voet-merk { justify-content: center; }
+.voet-links { justify-content: center; }
+
+/* ---------- Kegelpatroon als achtergrond van de header ---------- */
+/* Een lichte laag erover houdt het logo en het menu goed leesbaar (donkere tekst op licht). */
+.kop {
+    background-color: var(--wit);
+    background-image: linear-gradient(rgba(255, 255, 255, .88), rgba(255, 255, 255, .88)), url("../img/patroon-kegels.jpg");
+    background-size: auto, 300px;
+    background-repeat: no-repeat, repeat;
+}
+
+/* ---------- Header: nette balk, gebruiker-chip en knoppen ---------- */
+/* Op ruime schermen is de balk breder, zodat het menu van de medewerker op één regel past. */
+.kop-binnen { max-width: 1240px; gap: .5rem 1rem; }
+.nav-lijst a {
+    border-radius: 6px; padding: .25rem .6rem; font-family: "Arial Black", "Arial Bold", Arial, sans-serif;
+    font-size: .8rem; letter-spacing: .03em; border: 2px solid transparent;
+}
+.nav-lijst a:hover { color: var(--zwart); background: var(--geel-licht); text-decoration: none; border-color: var(--zwart); }
+.nav-lijst a[aria-current="page"] { color: var(--rood); background: var(--geel-licht); box-shadow: inset 0 -4px 0 var(--geel); }
+.nav-acties .knop { align-self: auto; }
+
+.menu-knop { border: 3px solid var(--zwart); border-radius: 6px; box-shadow: 3px 3px 0 var(--zwart); background: var(--geel); }
+.menu-knop:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* Gebruiker-chip */
+.gebruiker-chip {
+    display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .2rem .85rem .2rem .3rem;
+    background: var(--wit); color: var(--zwart); text-decoration: none; white-space: nowrap;
+    border: 3px solid var(--zwart); border-radius: 999px; box-shadow: 3px 3px 0 var(--zwart);
+}
+.gebruiker-chip:hover { background: var(--geel-licht); transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--zwart); }
+.chip-rondje {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 32px; height: 32px; border-radius: 50%; background: var(--geel); border: 2px solid var(--zwart);
+    font-family: "Arial Black", "Arial Bold", Arial, sans-serif; font-size: .95rem; line-height: 1;
+}
+.chip-naam { font-family: "Arial Black", "Arial Bold", Arial, sans-serif; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+.chip-rol {
+    font-size: .65rem; font-weight: bold; text-transform: uppercase; letter-spacing: .06em;
+    background: var(--zwart); color: var(--wit); border-radius: 4px; padding: .1rem .4rem;
+}
+
+/* Knoppen Inloggen en Uitloggen */
+.knop-uitloggen, .knop-inloggen { background: var(--wit); color: var(--zwart); white-space: nowrap; }
+.knop-uitloggen:hover, .knop-inloggen:hover { background: var(--grijs-midden); color: var(--zwart); }
+.nav-acties .knop-primair { white-space: nowrap; }
+
+/* Mobiel: nette uitklap met volle-breedte onderdelen */
+@media (max-width: 999px) {
+    .nav.open { display: flex; flex-direction: column; gap: .5rem; border-top: 3px solid var(--zwart); margin-top: .25rem; padding-top: .75rem; }
+    .nav-lijst { display: flex; flex-direction: column; gap: .35rem; }
+    .nav-lijst a { min-height: 48px; padding: .4rem .9rem; font-size: .9rem; background: var(--grijs); border: 2px solid var(--zwart); }
+    .nav-lijst a[aria-current="page"] { background: var(--geel-licht); }
+    .nav-acties { gap: .6rem; border-top: 0; margin-top: .25rem; padding-top: 0; }
+    .nav-acties .knop, .nav-acties .gebruiker-chip, .uitlog-form .knop { width: 100%; }
+    .nav-acties .gebruiker-chip { order: -1; }   /* gebruiker bovenaan in de acties */
+    .gebruiker-chip { border-radius: 8px; }
+    .chip-rol { margin-left: auto; }
+}
+
+/* Desktop: alles op één regel, verticaal gecentreerd */
+@media (min-width: 1000px) {
+    .kop-binnen { flex-wrap: nowrap; }
+    .logo-beeld { height: 40px; }
+    .nav { margin-left: .75rem; gap: .5rem; min-width: 0; }
+    .nav-lijst { flex-wrap: nowrap; gap: .1rem; align-items: center; }
+    .nav-lijst a { white-space: nowrap; padding: .25rem .45rem; font-size: .72rem; }
+    .nav-acties { gap: .6rem; flex: 0 0 auto; }
+    .nav-acties .knop { font-size: .8rem; padding: .35rem .8rem; }
+    .chip-rol { display: none; }
+    .chip-naam { font-size: .8rem; }
+}
+@media (min-width: 1200px) {
+    .nav-lijst { gap: .25rem; }
+    .nav-lijst a { padding: .25rem .6rem; font-size: .78rem; }
+    .chip-rol { display: inline-block; }
+    .nav-acties { gap: .75rem; }
+    .nav-acties .knop { font-size: .85rem; padding: .4rem 1rem; }
+}
+/* Net boven 1000 px: beheerder heeft de meeste items, dus iets compacter tot 1100 px */
+@media (min-width: 1000px) and (max-width: 1099px) {
+    .kop-binnen { padding-left: .75rem; padding-right: .75rem; gap: .5rem; }
+    .nav { margin-left: .25rem; }
+    .nav-lijst a { padding: .25rem .3rem; font-size: .7rem; letter-spacing: .01em; }
+    .nav-acties { gap: .4rem; }
+    .gebruiker-chip { padding-right: .6rem; }
+}
+
+/* ---------- Header: eenvoudiger ---------- */
+/* Menu: geen hover- of vakjes-effect. Alleen de pagina waar je bent is rood met een rode streep eronder. */
+.nav-lijst a, .nav-lijst a:hover, .nav-lijst a[aria-current="page"] {
+    background: transparent; border: 0; border-radius: 0; box-shadow: none; text-decoration: none;
+}
+.nav-lijst a { color: var(--zwart); }
+.nav-lijst a:hover { color: var(--zwart); }
+.nav-lijst a[aria-current="page"] { color: var(--rood); box-shadow: inset 0 -4px 0 var(--rood); }
+/* Gebruiker en Uitloggen: rode knopstijl, net als Reserveren */
+.gebruiker-chip, .knop-uitloggen {
+    background: var(--rood); color: var(--wit); border: 3px solid var(--zwart); border-radius: 6px; box-shadow: var(--retro-schaduw);
+}
+.gebruiker-chip:hover, .knop-uitloggen:hover { background: var(--rood-donker); color: var(--wit); }
+.gebruiker-chip .chip-naam { color: var(--wit); }
+.gebruiker-chip .chip-naam { font-family: "Arial Black", "Arial Bold", Arial, sans-serif; font-weight: bold; letter-spacing: .03em; }
+@media (max-width: 999px) { .gebruiker-chip { justify-content: center; gap: .75rem; } }
+
+/* Header over de volle breedte: logo en menu helemaal links, gebruiker en knoppen helemaal rechts */
+.kop-binnen { max-width: none; padding-left: 1.5rem; padding-right: 1.5rem; }
+@media (min-width: 1000px) { .nav { justify-content: space-between; } }
+/* Gebruiker en Uitloggen: geel */
+.gebruiker-chip, .knop-uitloggen { background: var(--geel); color: var(--zwart); }
+.gebruiker-chip:hover, .knop-uitloggen:hover { background: #ffb800; color: var(--zwart); }
+.gebruiker-chip .chip-naam { color: var(--zwart); }
+.gebruiker-chip .chip-rol { background: var(--zwart); color: var(--wit); }
+
+/* ---------- Inloggen en registreren in het midden ---------- */
+.inlog-pagina { text-align: center; }
+.inlog-pagina .formulier { max-width: 440px; margin-left: auto; margin-right: auto; text-align: left; }
+.inlog-pagina .melding { max-width: 440px; margin-left: auto; margin-right: auto; text-align: left; }
+.inlog-pagina .knop { width: 100%; }
+.inlog-pagina .formulier + p { margin-top: 1.25rem; }
+
+/* Schakelaar "Alleen een baan met hekjes" */
+.hekjes-schakelaar { display: flex; align-items: center; gap: .9rem; cursor: pointer; min-height: 56px; padding: .6rem .9rem; margin: .5rem 0 1rem; background: var(--geel-licht); border: 3px solid var(--zwart); border-radius: 8px; box-shadow: 4px 4px 0 var(--zwart); position: relative; }
+.hekjes-schakelaar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.schakelaar-knop { flex: none; width: 56px; height: 30px; background: var(--wit); border: 3px solid var(--zwart); border-radius: 999px; position: relative; transition: background .15s; }
+.schakelaar-knop::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: var(--zwart); border-radius: 50%; transition: transform .15s; }
+.hekjes-schakelaar input:checked + .schakelaar-knop { background: var(--rood); }
+.hekjes-schakelaar input:checked + .schakelaar-knop::after { transform: translateX(26px); background: var(--wit); }
+.hekjes-schakelaar input:focus-visible + .schakelaar-knop { outline: 3px solid var(--zwart); outline-offset: 3px; }
+.schakelaar-tekst { display: flex; flex-direction: column; text-align: left; }
+.schakelaar-tekst small { color: var(--zwart); opacity: .75; }
+
+/* Schakelaar: gele achtergrond, rode schakelaar */
+.hekjes-schakelaar { background: var(--geel); color: var(--zwart); }
+.hekjes-schakelaar input:checked + .schakelaar-knop { background: var(--rood); }
+.hekjes-schakelaar input:checked + .schakelaar-knop::after { background: var(--wit); }
+.schakelaar-tekst small { color: var(--zwart); opacity: .8; }
+
+/* Zoekbalk reserveringen */
+.zoekbalk { margin: 1rem 0 1.25rem; padding: 1rem; background: var(--geel); border: 3px solid var(--zwart); border-radius: 10px; box-shadow: 5px 5px 0 var(--zwart); }
+.zoekbalk-label { display: block; margin-bottom: .5rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; font-size: .9rem; }
+.zoekbalk-rij { display: flex; flex-wrap: wrap; gap: .6rem; align-items: stretch; }
+.zoekbalk-invoer { position: relative; flex: 1 1 260px; }
+.zoekbalk-icoon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--zwart); pointer-events: none; }
+.zoekbalk-invoer input { width: 100%; height: 100%; min-height: 48px; padding: .6rem .9rem .6rem 2.8rem; font-size: 1.05rem; background: var(--wit); border: 3px solid var(--zwart); border-radius: 8px; box-sizing: border-box; }
+.zoekbalk-invoer input:focus { outline: 3px solid var(--rood); outline-offset: 2px; }
+.zoekbalk .knop { min-height: 48px; }
+.zoekbalk-alles { background: var(--wit); color: var(--zwart); border: 3px solid var(--zwart); }

@@ -123,7 +123,6 @@ require __DIR__ . '/includes/header.php';
                 <?php $f = $formulier === 'wachtwoord' ? $fouten : []; ?>
                 <?php toonVeld('huidig', 'Huidig wachtwoord', 'password', '', $f, 'autocomplete="current-password" required'); ?>
                 <?php toonVeld('nieuw', 'Nieuw wachtwoord', 'password', '', $f, 'autocomplete="new-password" required'); ?>
-                <p class="hulp">Minimaal <?= MIN_WACHTWOORD_LENGTE ?> tekens, met een kleine letter, een hoofdletter en een cijfer.</p>
                 <?php toonVeld('nieuw2', 'Herhaal nieuw wachtwoord', 'password', '', $f, 'autocomplete="new-password" required'); ?>
                 <button class="knop knop-primair" type="submit">Wachtwoord wijzigen</button>
             </form>

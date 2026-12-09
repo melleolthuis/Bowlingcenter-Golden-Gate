@@ -2,7 +2,7 @@
 // Alle vaste waarden staan hier, nergens anders in de code.
 
 const SITE_NAAM = 'Bowlingcenter Golden Gate';
-const CONTACT_EMAIL = 'info@goldengate.example'; // het contactformulier gaat hierheen
+const CONTACT_EMAIL = 'info@goldengate.com'; // het contactformulier gaat hierheen
 
 // Tarieven per uur, per baan (casus)
 const TARIEF_DOORWEEKS       = 24.00;  // maandag t/m donderdag
@@ -40,8 +40,8 @@ const MAX_GAMES_PER_RESERVERING   = 10;
 const SNACKPAKKETTEN = ['geen' => 'Geen snackpakket', 'basis' => 'Snackpakket basis', 'luxe' => 'Snackpakket luxe'];
 
 // Contactgegevens en privacy (plaatshouders: vul in voor de definitieve versie)
-const ADRES    = '[ADRES]';
-const TELEFOON = '[TELEFOON]';
+const ADRES    = 'Kegelplein 8, 1234 AB Goudstad';
+const TELEFOON = '010 - 123 45 67';
 const BEWAAR_CONTACT_MAANDEN = 12;  // contactberichten
 const BEWAAR_BOEKHOUD_JAREN  = 7;   // reserveringen (fiscale bewaarplicht), na verwijderen account geanonimiseerd
 
