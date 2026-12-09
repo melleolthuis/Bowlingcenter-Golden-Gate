@@ -371,15 +371,83 @@ function medewerkerValideerReservering(array $invoer, ?int $nu = null): array
 function medewerkerBevestigingsTekst(string $naam, array $r): string
 {
     $tot = $r['start_uur'] + $r['uren'];
-    return "Beste $naam,\n\n"
+    $tekst = "Beste $naam,\n\n"
         . "Je reservering bij " . SITE_NAAM . " is gemaakt.\n\n"
+        . 'Reserveringsnummer: #' . $r['id'] . "\n"
         . 'Datum: ' . dagNaam($r['datum']) . ' ' . formatDatum($r['datum']) . "\n"
         . 'Tijd: ' . formatTijd($r['start_uur']) . ' tot ' . formatTijd($tot) . "\n"
-        . 'Baan: ' . $r['baan_nummer'] . "\n"
+        . "Aantal bowlingbanen: 1\n"
+        . 'Baannummer: ' . $r['baan_nummer'] . "\n"
         . 'Gasten: ' . $r['volwassenen'] . ' volwassenen, ' . $r['kinderen'] . " kinderen\n"
         . 'Snackpakket: ' . SNACKPAKKETTEN[$r['snackpakket']] . "\n"
-        . 'Totaalprijs: ' . formatEuro($r['prijs']) . "\n\n"
-        . "Tot ziens!\n" . SITE_NAAM;
+        . 'Kinderpartij: ' . ($r['kinderpartij'] ? 'ja' : 'nee') . "\n"
+        . 'Vrijgezellenfeest: ' . ($r['vrijgezellenfeest'] ? 'ja' : 'nee') . "\n"
+        . 'Totaalprijs: ' . formatEuro((float) $r['prijs']) . "\n";
+    if (!empty($r['opmerking'])) {
+        $tekst .= 'Opmerking: ' . $r['opmerking'] . "\n";
+    }
+    return $tekst . "\nTot ziens!\n" . SITE_NAAM;
+}
+
+/** HTML-bevestiging met dezelfde reserveringsgegevens als de tekstversie. */
+function medewerkerBevestigingsHtml(string $naam, array $r): string
+{
+    $opties = [];
+    if ($r['snackpakket'] !== 'geen') {
+        $opties[] = SNACKPAKKETTEN[$r['snackpakket']] ?? 'Snackpakket';
+    }
+    if (!empty($r['kinderpartij'])) {
+        $opties[] = 'Kinderpartij';
+    }
+    if (!empty($r['vrijgezellenfeest'])) {
+        $opties[] = 'Vrijgezellenfeest';
+    }
+    if ($opties === []) {
+        $opties[] = 'Geen arrangementen of extra opties';
+    }
+
+    $tot = (int) $r['start_uur'] + (int) $r['uren'];
+    $regels = [
+        'Reserveringsnummer' => '#' . $r['id'],
+        'Datum' => dagNaam($r['datum']) . ' ' . formatDatum($r['datum']),
+        'Tijd' => formatTijd((int) $r['start_uur']) . ' tot ' . formatTijd($tot),
+        'Volwassenen' => (string) $r['volwassenen'],
+        'Kinderen' => (string) $r['kinderen'],
+        'Aantal bowlingbanen' => '1',
+        'Baannummer' => (string) $r['baan_nummer'],
+        'Arrangementen en extra opties' => implode(', ', $opties),
+        'Totaalprijs' => formatEuro((float) $r['prijs']),
+    ];
+
+    $rijen = '';
+    foreach ($regels as $label => $waarde) {
+        $rijen .= '<tr><th align="left" style="padding:10px;border-bottom:1px solid #eeeeee;color:#555555;">'
+            . e($label)
+            . '</th><td align="right" style="padding:10px;border-bottom:1px solid #eeeeee;font-weight:bold;">'
+            . e($waarde)
+            . '</td></tr>';
+    }
+
+    return '<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<title>Reservering bevestigd</title></head>'
+        . '<body style="margin:0;padding:24px;background:#f1f1f1;font-family:Arial,Helvetica,sans-serif;color:#292929;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-collapse:collapse;">'
+        . '<tr><td align="center" style="padding:24px 20px 16px;background:#ffffff;">'
+        . '<img src="cid:golden-gate-logo" width="230" height="64" alt="Bowlingcenter Golden Gate" style="display:block;width:230px;height:64px;border:0;">'
+        . '</td></tr>'
+        . '<tr><td style="height:6px;background:#CE0930;"></td></tr>'
+        . '<tr><td style="padding:28px 28px 12px;">'
+        . '<h1 style="margin:0 0 16px;color:#CE0930;font-size:26px;">Je reservering is bevestigd</h1>'
+        . '<p style="margin:0 0 12px;">Beste ' . e($naam) . ',</p>'
+        . '<p style="margin:0 0 20px;">Bedankt voor je reservering. We hebben je bowlingbaan succesvol gereserveerd.</p>'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">'
+        . $rijen
+        . '</table>'
+        . '<p style="margin:24px 0 8px;">We kijken ernaar uit je te verwelkomen!</p>'
+        . '<p style="margin:0;">Met vriendelijke groet,<br><strong>' . e(SITE_NAAM) . '</strong></p>'
+        . '</td></tr>'
+        . '<tr><td style="height:6px;background:#FFC52B;"></td></tr>'
+        . '</table></body></html>';
 }
 
 // ---------------------------------------------------------------------------
@@ -647,7 +715,7 @@ function medewerkerZoekReserveringen(PDO $pdo, string $zoek, string $vandaag): a
  * daarna pas de reserveringen lezen. Verschil: de reservering negeert zichzelf bij de overlapcontrole ($negeerId),
  * anders botst 15-17 met zijn eigen oude slot 14-16.
  */
-function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
+function medewerkerWijzigReservering(PDO $pdo, int $id, array $g, ?int $klantId = null, ?int $nu = null): bool|array
 {
     $eigenTransactie = !$pdo->inTransaction();
     if ($eigenTransactie) {
@@ -669,7 +737,11 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
             $fouten['baan'] = 'Deze baan bestaat niet.';
         } elseif (!$huidig) {
             $fouten['reservering'] = 'Deze reservering bestaat niet (meer).';
-        } elseif (!medewerkerMagBewerken($huidig)) {
+        } elseif ($klantId !== null && (int) $huidig['klant_id'] !== $klantId) {
+            $fouten['reservering'] = 'Deze reservering is niet gevonden.';
+        } elseif ($klantId !== null && !klantMagWijzigen($huidig['datum'], (int) $huidig['start_uur'], $nu)) {
+            $fouten['reservering'] = 'Je kunt deze reservering alleen tot 24 uur voor aanvang wijzigen.';
+        } elseif (!medewerkerMagBewerken($huidig, $nu)) {
             $fouten['reservering'] = 'Deze reservering is geannuleerd of al begonnen en kan niet meer worden gewijzigd.';
         } else {
             // 3. Overlapcontrole op de gekozen baan, de reservering zelf telt niet mee
@@ -687,17 +759,21 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g): bool|array
 
         // 4. Opslaan. De prijs rekent de server opnieuw uit (het tijdslot kan veranderd zijn).
         $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
-        $stmt = $pdo->prepare(
-            "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
-                 volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
-             WHERE id = ? AND status = 'actief'"
-        );
-        $stmt->execute([
+        $sql = "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
+                volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
+                WHERE id = ? AND status = 'actief'";
+        $waarden = [
             $g['gast_naam'], $g['gast_email'], $g['gast_telefoon'], $baanId, $g['datum'], $g['start_uur'], $g['uren'],
             $g['volwassenen'], $g['kinderen'], $g['snackpakket'],
             empty($g['kinderpartij']) ? 0 : 1, empty($g['vrijgezellenfeest']) ? 0 : 1,
             ($g['opmerking'] ?? '') === '' ? null : $g['opmerking'], $prijs, $id,
-        ]);
+        ];
+        if ($klantId !== null) {
+            $sql .= ' AND klant_id = ?';
+            $waarden[] = $klantId;
+        }
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($waarden);
         if ($eigenTransactie) {
             $pdo->commit();
         }

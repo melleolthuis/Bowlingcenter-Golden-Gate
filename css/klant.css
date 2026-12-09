@@ -1,4 +1,52 @@
-/* Eigen stijl van het deel "klant". Laad via $extraCss = ["css/klant.css"]; in je pagina. Gebruik waar kan de klassen en variabelen uit style.css. */
+/* Eigen stijl van het deel "klant". Gebruik waar mogelijk de klassen uit style.css. */
+
+.klant-reserveringen {
+    display: grid;
+    gap: 1rem;
+}
+
+.klant-reservering {
+    padding: 1rem;
+}
+
+.klant-reservering-kop {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.klant-reservering-kop h3 {
+    margin: 0;
+}
+
+.klant-reservering-details {
+    display: grid;
+    grid-template-columns: minmax(7rem, auto) 1fr;
+    gap: .35rem 1rem;
+    margin: 0 0 1rem;
+}
+
+.klant-reservering-details dt {
+    font-weight: bold;
+}
+
+.klant-reservering-details dd {
+    margin: 0;
+}
+
+.klant-reservering-formulier,
+.klant-annuleer-vraag {
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 700px) {
+    .klant-reserveringen {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 
 /* Controlepagina van het reserveren: geen eigen stijl nodig, alleen wat ruimte boven de knoppen. */
 .klant-bevestig { margin-top: 1rem; }
