@@ -19,7 +19,7 @@ $tarieven = [
                 <a class="knop knop-secundair" href="#tarieven">Bekijk tarieven</a>
             </div>
         </div>
-        <div class="foto-plaats hero-foto" role="img" aria-label="Plaatshouder voor een foto van een gezin aan het bowlen">[FOTO: gezin aan het bowlen]</div>
+        <img class="hero-foto" src="img/hero-bowlingbanen.jpg" width="1200" height="801" alt="Bowlingbanen met gekleurd licht en een wandschildering van een skyline met kegels en een maan als bowlingbal">
     </div>
 </section>
 
@@ -38,7 +38,7 @@ $tarieven = [
         <h2>Voor elke gelegenheid</h2>
         <div class="raster raster-3">
             <article class="kaart" id="gezin">
-                <div class="kaart-vlak vlak-geel">[FOTO: familie op de baan]</div>
+                <img class="kaart-foto" src="img/gezin-op-de-baan.jpg" width="540" height="365" alt="Vrolijke groep op de bowlingbaan met kleurrijke ballen en kegels" loading="lazy">
                 <div class="kaart-inhoud">
                     <h3>Met het gezin</h3>
                     <p>Banen met hekjes, lichte ballen en een snackpakket erbij.</p>
@@ -46,7 +46,7 @@ $tarieven = [
                 </div>
             </article>
             <article class="kaart" id="kinderfeestjes">
-                <div class="kaart-vlak vlak-rood">[FOTO: kinderfeestje]</div>
+                <img class="kaart-foto" src="img/kinderfeestje.jpg" width="584" height="525" alt="Kind gooit een gele bowlingbal op een baan met roze verlichting" loading="lazy">
                 <div class="kaart-inhoud">
                     <h3>Kinderfeestje</h3>
                     <p>Bowlen, snacks en een feestelijke baan voor de jarige.</p>
@@ -54,7 +54,7 @@ $tarieven = [
                 </div>
             </article>
             <article class="kaart" id="vrijgezellenfeest">
-                <div class="kaart-vlak vlak-grijs">[FOTO: vrijgezellenfeest]</div>
+                <img class="kaart-foto" src="img/vrijgezellenfeest.jpg" width="678" height="452" alt="Groep vrienden bowlt samen, een vrouw rolt de bal over de baan" loading="lazy">
                 <div class="kaart-inhoud">
                     <h3>Vrijgezellenfeest</h3>
                     <p>Een avond strike na strike met het beste vermaak.</p>
