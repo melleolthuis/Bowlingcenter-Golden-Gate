@@ -9,8 +9,8 @@ require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';
 $paginaTitel = 'Baan reserveren';
 $extraCss = ['css/medewerker.css'];
 $extraJs = ['js/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
-$mailStatus = $_SESSION['reservering_mail_verzonden'] ?? false;
-unset($_SESSION['reservering_mail_verzonden']);
+$mailStatus = null;
+$mailStatusBekend = false;
 
 $banen = medewerkerAlleBanen($pdo);
 $klant = medewerkerKlantMetId($pdo, (int) $gebruiker['id']);   // eigen gegevens uit de database
@@ -22,7 +22,37 @@ if (getWaarde('klaar') !== '') {
     $r = medewerkerReserveringMetId($pdo, (int) getWaarde('klaar'));
     if ($r !== null && (int) $r['klant_id'] === (int) $gebruiker['id']) {
         $klaar = $r;
+        try {
+            $stmt = $pdo->prepare('SELECT status FROM uitgaande_mail WHERE reservering_id = ?');
+            $stmt->execute([(int) $r['id']]);
+            $status = $stmt->fetchColumn();
+            $mailStatus = is_string($status) ? $status : null;
+            $mailStatusBekend = true;
+        } catch (PDOException) {
+            error_log('E-mailstatus van reservering kon niet worden opgehaald.');
+        }
     }
+}
+
+$mailOpnieuwVersturen = $klaar !== null && isPost() && postWaarde('actie') === 'mail_opnieuw';
+if ($mailOpnieuwVersturen) {
+    controleerCsrf();
+    if ($mailStatus !== 'verzonden' && $mailStatus !== 'verzenden' && $klant !== null) {
+        try {
+            $naam = $klant['voornaam'] . ' ' . $klant['achternaam'];
+            verstuurMail(
+                $pdo,
+                $klant['email'],
+                'Bevestiging van je reservering',
+                medewerkerBevestigingsTekst($naam, $klaar),
+                (int) $klaar['id'],
+                medewerkerBevestigingsHtml($naam, $klaar)
+            );
+        } catch (Throwable) {
+            error_log('Opnieuw versturen van reserveringsbevestiging is mislukt.');
+        }
+    }
+    stuurDoor('reserveren.php?klaar=' . (int) $klaar['id']);
 }
 
 $w = [
@@ -84,12 +114,12 @@ if ($klaar === null && isPost()) {
             $r = medewerkerReserveringMetId($pdo, $nieuwId);
             try {
                 $mailVerzonden = verstuurMail($pdo, $klant['email'], 'Bevestiging van je reservering',
-                    medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r), $nieuwId);
+                    medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r),
+                    $nieuwId,
+                    medewerkerBevestigingsHtml($klant['voornaam'] . ' ' . $klant['achternaam'], $r));
             } catch (Throwable) {
                 error_log('Bevestigingsmail kon niet worden verwerkt.');
-                $mailVerzonden = false;
             }
-            $_SESSION['reservering_mail_verzonden'] = $mailVerzonden;
             stuurDoor('reserveren.php?klaar=' . $nieuwId);
         }
     }
@@ -107,10 +137,25 @@ require __DIR__ . '/includes/header.php';
         <p class="samenvatting-regel"><span>Gasten</span> <strong><?= e($klaar['volwassenen']) ?> volw., <?= e($klaar['kinderen']) ?> kind.</strong></p>
         <p class="samenvatting-regel samenvatting-totaal"><span>Totaalprijs</span> <strong><?= e(formatEuro((float) $klaar['prijs'])) ?></strong></p>
     </section>
-    <?php if ($mailStatus === true): ?>
+    <?php if ($mailStatus === 'verzonden'): ?>
         <p class="melding melding-succes" role="status">De bevestiging is per e-mail verzonden.</p>
-    <?php elseif ($mailStatus === false): ?>
+    <?php elseif ($mailStatus === 'mislukt'): ?>
         <p class="melding melding-waarschuwing" role="status">Je reservering is opgeslagen, maar de bevestigingsmail kon niet worden verzonden. Neem contact met ons op als je vragen hebt.</p>
+    <?php elseif ($mailStatus === 'verzenden' || $mailStatus === 'opgeslagen'): ?>
+        <p class="melding melding-info" role="status">De reservering is opgeslagen. De e-mailstatus is nog niet definitief.</p>
+    <?php elseif (!$mailStatusBekend): ?>
+        <p class="melding melding-waarschuwing" role="status">De reservering is opgeslagen, maar de e-mailstatus kon niet worden opgehaald.</p>
+    <?php else: ?>
+        <p class="melding melding-waarschuwing" role="status">Er is nog geen e-mailstatus voor deze reservering opgeslagen.</p>
+    <?php endif; ?>
+    <?php if ($mailStatusBekend && $mailStatus !== 'verzonden' && $mailStatus !== 'verzenden'): ?>
+        <form method="post" action="reserveren.php?klaar=<?= e($klaar['id']) ?>">
+            <?= csrfVeld() ?>
+            <input type="hidden" name="actie" value="mail_opnieuw">
+            <button class="knop knop-secundair" type="submit">
+                <?= $mailStatus === 'mislukt' ? 'Bevestigingsmail opnieuw versturen' : 'Bevestigingsmail versturen' ?>
+            </button>
+        </form>
     <?php endif; ?>
     <p class="knoppenrij">
         <a class="knop knop-primair" href="mijn_reserveringen.php">Mijn reserveringen</a>

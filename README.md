@@ -10,10 +10,10 @@ Oefenexamen (groepsproject). PHP 8 + PDO + MariaDB/MySQL, zonder framework. De w
 5. Tests: `php tests/regels_test.php`, `php tests/auth_test.php`, `php tests/medewerker_test.php` en `php tests/klant_test.php`. De laatste twee hebben ook database-tests die alleen draaien als MySQL bereikbaar is.
 
 ## E-mail lokaal testen
-1. Start Mailpit op je computer. De standaard SMTP-poort is `1025`; de Mailpit-inbox staat normaal op `http://127.0.0.1:8025`.
-2. Kopieer `includes/mail_config.example.php` naar `includes/mail_config.local.php`. Dit lokale bestand wordt door Git genegeerd.
-3. Laat de voorbeeldwaarden staan voor Mailpit of pas ze lokaal aan. Gebruik voor echte SMTP-instellingen omgevingsvariabelen of het genegeerde lokale bestand; zet wachtwoorden nooit in Git.
-4. Maak een testreservering. De pagina meldt afzonderlijk of de reservering is opgeslagen en of de mail is verzonden. Bij een verzendfout blijft de reservering bewaard.
+1. Zet Gmail SMTP in `includes/mail_config.local.php`: `smtp.gmail.com`, poort `587`, versleuteling `tls`, je Gmail-adres als gebruikersnaam en afzender en een Google App Password als wachtwoord.
+2. Dit lokale bestand wordt door Git genegeerd. Gebruik geen normaal Gmail-wachtwoord en commit of push het app-wachtwoord nooit.
+3. Zorg dat `vendor/autoload.php` bestaat (`composer install` als dat niet zo is) en dat de bestaande database de velden uit `migraties/001_uitgaande_mail.sql` heeft. Importeer `bowling.sql` niet opnieuw.
+4. Maak een testreservering met een account waarvan je de mailbox kunt controleren. De reservering wordt opgeslagen voordat PHPMailer Gmail benadert; bij een mailfout blijft de reservering bestaan en krijgt de outbox status `mislukt`.
 
 ## Testaccounts
 | Rol | E-mail | Wachtwoord |

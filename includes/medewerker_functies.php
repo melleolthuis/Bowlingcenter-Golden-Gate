@@ -376,7 +376,8 @@ function medewerkerBevestigingsTekst(string $naam, array $r): string
         . 'Reserveringsnummer: #' . $r['id'] . "\n"
         . 'Datum: ' . dagNaam($r['datum']) . ' ' . formatDatum($r['datum']) . "\n"
         . 'Tijd: ' . formatTijd($r['start_uur']) . ' tot ' . formatTijd($tot) . "\n"
-        . 'Baan: ' . $r['baan_nummer'] . "\n"
+        . "Aantal bowlingbanen: 1\n"
+        . 'Baannummer: ' . $r['baan_nummer'] . "\n"
         . 'Gasten: ' . $r['volwassenen'] . ' volwassenen, ' . $r['kinderen'] . " kinderen\n"
         . 'Snackpakket: ' . SNACKPAKKETTEN[$r['snackpakket']] . "\n"
         . 'Kinderpartij: ' . ($r['kinderpartij'] ? 'ja' : 'nee') . "\n"
@@ -386,6 +387,67 @@ function medewerkerBevestigingsTekst(string $naam, array $r): string
         $tekst .= 'Opmerking: ' . $r['opmerking'] . "\n";
     }
     return $tekst . "\nTot ziens!\n" . SITE_NAAM;
+}
+
+/** HTML-bevestiging met dezelfde reserveringsgegevens als de tekstversie. */
+function medewerkerBevestigingsHtml(string $naam, array $r): string
+{
+    $opties = [];
+    if ($r['snackpakket'] !== 'geen') {
+        $opties[] = SNACKPAKKETTEN[$r['snackpakket']] ?? 'Snackpakket';
+    }
+    if (!empty($r['kinderpartij'])) {
+        $opties[] = 'Kinderpartij';
+    }
+    if (!empty($r['vrijgezellenfeest'])) {
+        $opties[] = 'Vrijgezellenfeest';
+    }
+    if ($opties === []) {
+        $opties[] = 'Geen arrangementen of extra opties';
+    }
+
+    $tot = (int) $r['start_uur'] + (int) $r['uren'];
+    $regels = [
+        'Reserveringsnummer' => '#' . $r['id'],
+        'Datum' => dagNaam($r['datum']) . ' ' . formatDatum($r['datum']),
+        'Tijd' => formatTijd((int) $r['start_uur']) . ' tot ' . formatTijd($tot),
+        'Volwassenen' => (string) $r['volwassenen'],
+        'Kinderen' => (string) $r['kinderen'],
+        'Aantal bowlingbanen' => '1',
+        'Baannummer' => (string) $r['baan_nummer'],
+        'Arrangementen en extra opties' => implode(', ', $opties),
+        'Totaalprijs' => formatEuro((float) $r['prijs']),
+    ];
+
+    $rijen = '';
+    foreach ($regels as $label => $waarde) {
+        $rijen .= '<tr><th align="left" style="padding:10px;border-bottom:1px solid #eeeeee;color:#555555;">'
+            . e($label)
+            . '</th><td align="right" style="padding:10px;border-bottom:1px solid #eeeeee;font-weight:bold;">'
+            . e($waarde)
+            . '</td></tr>';
+    }
+
+    return '<!doctype html><html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<title>Reservering bevestigd</title></head>'
+        . '<body style="margin:0;padding:24px;background:#f1f1f1;font-family:Arial,Helvetica,sans-serif;color:#292929;">'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-collapse:collapse;">'
+        . '<tr><td align="center" style="padding:24px 20px 16px;background:#ffffff;">'
+        . '<img src="cid:golden-gate-logo" width="230" height="64" alt="Bowlingcenter Golden Gate" style="display:block;width:230px;height:64px;border:0;">'
+        . '</td></tr>'
+        . '<tr><td style="height:6px;background:#CE0930;"></td></tr>'
+        . '<tr><td style="padding:28px 28px 12px;">'
+        . '<h1 style="margin:0 0 16px;color:#CE0930;font-size:26px;">Je reservering is bevestigd</h1>'
+        . '<p style="margin:0 0 12px;">Beste ' . e($naam) . ',</p>'
+        . '<p style="margin:0 0 20px;">Bedankt voor je reservering. We hebben je bowlingbaan succesvol gereserveerd.</p>'
+        . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">'
+        . $rijen
+        . '</table>'
+        . '<p style="margin:24px 0 8px;">We kijken ernaar uit je te verwelkomen!</p>'
+        . '<p style="margin:0;">Met vriendelijke groet,<br><strong>' . e(SITE_NAAM) . '</strong></p>'
+        . '</td></tr>'
+        . '<tr><td style="height:6px;background:#FFC52B;"></td></tr>'
+        . '</table></body></html>';
 }
 
 // ---------------------------------------------------------------------------

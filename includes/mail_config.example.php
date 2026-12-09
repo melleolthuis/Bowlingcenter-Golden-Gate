@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'host' => '127.0.0.1',
-    'port' => 1025,
+    'host' => 'smtp.gmail.com',
+    'port' => 587,
     'username' => '',
     'password' => '',
-    'encryption' => '',
-    'from_email' => 'no-reply@goldengate.test',
+    'encryption' => 'tls',
+    'from_email' => '',
     'from_name' => 'Bowlingcenter Golden Gate',
 ];
