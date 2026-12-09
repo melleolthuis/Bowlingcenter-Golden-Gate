@@ -196,17 +196,50 @@ controleer('MW-76', 'opties als tekst', [[], ['Snackpakket luxe', 'Kinderpartij'
     medewerkerOpties(['snackpakket' => 'geen', 'kinderpartij' => 0, 'vrijgezellenfeest' => 1])]);
 controleer('MW-77', 'LIKE-escape: % _ en | worden gewone tekens', ['100|%', 'a|_b', 'x||y', 'gewoon'],
     [medewerkerLikeEscape('100%'), medewerkerLikeEscape('a_b'), medewerkerLikeEscape('x|y'), medewerkerLikeEscape('gewoon')]);
-controleer('MW-78', 'filter: zonder GET is het vandaag en later, alle statussen, pagina 1',
-    ['van' => '2030-01-07', 'tot' => '', 'status' => 'alle', 'zoek' => '', 'pagina' => 1], medewerkerNormaliseerFilter([], '2030-01-07'));
-controleer('MW-79', 'filter: ongeldige waarden vallen weg, zoekterm wordt getrimd',
-    ['van' => '', 'tot' => '', 'status' => 'alle', 'zoek' => 'mulder', 'pagina' => 1],
-    medewerkerNormaliseerFilter(['van' => '2030-02-30', 'tot' => 'abc', 'status' => 'x', 'zoek' => '  mulder ', 'pagina' => '-4'], '2030-01-07'));
-controleer('MW-80', 'filter: lege "van" (veld leeggemaakt) = geen ondergrens; pagina 3 en status blijven',
-    ['van' => '', 'tot' => '2030-03-01', 'status' => 'geannuleerd', 'zoek' => '', 'pagina' => 3],
-    medewerkerNormaliseerFilter(['van' => '', 'tot' => '2030-03-01', 'status' => 'geannuleerd', 'pagina' => '3'], '2030-01-07'));
-controleer('MW-81', 'filter: een array in de URL (zoek[]=1) wordt genegeerd', '', medewerkerNormaliseerFilter(['zoek' => ['1'], 'status' => ['actief']], '2030-01-07')['zoek']);
-controleer('MW-82', 'filter valideren: van na tot is een fout, anders niet', [['tot'], []],
-    [array_keys(medewerkerValideerFilter(['van' => '2030-02-01', 'tot' => '2030-01-01'])), medewerkerValideerFilter(['van' => '', 'tot' => '2030-01-01'])]);
+controleer('MW-78', 'zoekterm: zonder zoek, met een array of alleen spaties is leeg', ['', '', ''],
+    [medewerkerZoekterm([]), medewerkerZoekterm(['zoek' => ['1']]), medewerkerZoekterm(['zoek' => '   '])]);
+controleer('MW-79', 'zoekterm: spaties aan de randen en dubbele spaties weg', 'jan de vries', medewerkerZoekterm(['zoek' => "  jan   de\tvries "]));
+controleer('MW-80', 'zoekterm: maximaal 50 tekens', 50, mb_strlen(medewerkerZoekterm(['zoek' => str_repeat('a', 80)])));
+controleer('MW-81', 'telefoonkern: 06 12345678, 0612345678, +31 6 12345678 en 0031612345678 geven dezelfde kern', array_fill(0, 5, '612345678'), [
+    medewerkerTelefoonKern('06 12345678'), medewerkerTelefoonKern('0612345678'), medewerkerTelefoonKern('+31 6 12345678'),
+    medewerkerTelefoonKern('0031612345678'), medewerkerTelefoonKern('06-1234 5678')]);
+controleer('MW-82', 'telefoonkern: haakjes en een deel van het nummer', ['201234567', '6123', '612345678'],
+    [medewerkerTelefoonKern('(020) 123 4567'), medewerkerTelefoonKern('06 123'), medewerkerTelefoonKern('+31 (0)6 12345678')]);
+controleer('MW-83', 'telefoonkern: namen, e-mailadressen en alleen een nul zijn geen telefoonnummer', [null, null, null, null, null],
+    [medewerkerTelefoonKern('Mulder'), medewerkerTelefoonKern('jan2@example.com'), medewerkerTelefoonKern('0'), medewerkerTelefoonKern('+'), medewerkerTelefoonKern("1' OR 1=1 --")]);
+
+// --- Concept van een nieuwe reservering (sessie, zonder database) ---
+$_SESSION = [];   // de sessiehelpers werken op $_SESSION; in de test is dat gewoon een array
+$cInvoer = ['soort' => 'account', 'klant_id' => ' 5 ', 'klant_telefoon' => '', 'gast_naam' => '', 'gast_telefoon' => '', 'gast_email' => '',
+    'datum' => $za, 'start_uur' => ' 14 ', 'uren' => '2', 'baan' => '3', 'alleen_hekjes' => '', 'volwassenen' => '4', 'kinderen' => '1',
+    'snackpakket' => 'geen', 'kinderpartij' => '', 'vrijgezellenfeest' => '1', 'opmerking' => '', 'prijs' => '1', 'actie' => 'opslaan'];
+$cw = medewerkerConceptWaarden($cInvoer);
+controleer('MC-01', 'concept bevat alleen bekende velden, geen prijs of actie', [false, 17], [isset($cw['prijs']) || isset($cw['actie']), count($cw)]);
+controleer('MC-02', 'waarden worden getrimd, baan blijft staan', ['5', '14', '3'], [$cw['klant_id'], $cw['start_uur'], $cw['baan']]);
+controleer('MC-03', 'onbekende soort wordt gast, ontbrekende velden worden leeg', ['gast', ''], [medewerkerConceptWaarden(['soort' => 'rommel'])['soort'], medewerkerConceptWaarden([])['opmerking']]);
+controleer('MC-04', 'een array als veldwaarde wordt lege tekst', '', medewerkerConceptWaarden(['gast_naam' => ['x']])['gast_naam']);
+$cg = medewerkerConceptNaarGegevens(9, $cw);
+controleer('MC-05', 'gegevens account: klant, geen gastnaam, baan en maker', [5, null, 3, 9], [$cg['klant_id'], $cg['gast_naam'], $cg['baan_nummer'], $cg['gemaakt_door']]);
+controleer('MC-06', 'gegevens: getallen zijn int, feest is bool', [14, 2, 4, 1, false, true], [$cg['start_uur'], $cg['uren'], $cg['volwassenen'], $cg['kinderen'], $cg['kinderpartij'], $cg['vrijgezellenfeest']]);
+$gastW = medewerkerConceptWaarden(['soort' => 'gast', 'gast_naam' => '  Piet  Puk ', 'gast_telefoon' => '06 12345678', 'gast_email' => 'p@example.com', 'datum' => $za, 'start_uur' => '14', 'uren' => '1', 'baan' => '0', 'volwassenen' => '2', 'kinderen' => '0', 'snackpakket' => 'geen']);
+$gg = medewerkerConceptNaarGegevens(9, $gastW);
+controleer('MC-07', 'gegevens gast: geen klant_id, schone naam en telefoon, automatische baan', [null, 'Piet Puk', '0612345678', 'p@example.com', 0], [$gg['klant_id'], $gg['gast_naam'], $gg['gast_telefoon'], $gg['gast_email'], $gg['baan_nummer']]);
+medewerkerBewaarSessieConcept('mc', 9, $cw);
+controleer('MC-08', 'bewaren en teruglezen', $cw, medewerkerLeesSessieConcept('mc', 9));
+controleer('MC-09', 'concept van een andere gebruiker is niet te lezen', null, medewerkerLeesSessieConcept('mc', 10));
+controleer('MC-10', 'neem geeft het concept en wist het (dubbele klik vindt niets)', [$cw, null], [medewerkerNeemSessieConcept('mc', 9), medewerkerNeemSessieConcept('mc', 9)]);
+$_SESSION['mc'] = 'rommel';
+controleer('MC-11', 'kapot concept in sessie geeft null', null, medewerkerLeesSessieConcept('mc', 9));
+medewerkerBewaarSessieConcept('mc', 9, $cw);
+medewerkerWisSessieConcept('mc');
+controleer('MC-12', 'wissen haalt het concept weg', false, isset($_SESSION['mc']));
+medewerkerBewaarSessieConcept('a', 9, $cw);
+medewerkerNeemSessieConcept('b', 9);
+controleer('MC-13', 'sleutels zijn los van elkaar (medewerker en klant raken elkaar niet)', $cw, medewerkerLeesSessieConcept('a', 9));
+controleer('MC-14', 'waarschuwing: kind op baan 3 (geen hekjes)', 1, count(medewerkerConceptWaarschuwingen($banen, $cw)));
+controleer('MC-15', 'geen waarschuwing: kind op baan 7 (hekjes)', 0, count(medewerkerConceptWaarschuwingen($banen, ['baan' => '7'] + $cw)));
+controleer('MC-16', 'waarschuwing: kind en automatische baan', 1, count(medewerkerConceptWaarschuwingen($banen, ['baan' => '0'] + $cw)));
+controleer('MC-17', 'geen waarschuwing zonder kinderen', 0, count(medewerkerConceptWaarschuwingen($banen, ['kinderen' => '0'] + $cw)));
 
 if ($pdo !== null) {
     echo "\n-- Database-tests (in een transactie, wordt teruggedraaid) --\n";
@@ -319,25 +352,67 @@ if ($pdo !== null) {
         controleer('DB-39', 'wijzigen van een reservering in het verleden wordt geweigerd', ['reservering'], array_keys((array) $wijzig($idOud, ['datum' => '2020-01-07', 'baan_nummer' => 6, 'volwassenen' => 2])));
         controleer('DB-40', 'wijzigen van een onbekend id wordt geweigerd', ['reservering'], array_keys((array) $wijzig(999999, [])));
 
-        // Zoeken (alleen de dag 2030-01-09, zodat de testdata van vandaag niet meetelt)
-        $zoek = fn(array $f) => medewerkerZoekReserveringen($pdo, $f + ['van' => $d3, 'tot' => $d3, 'status' => 'alle', 'zoek' => '', 'pagina' => 1]);
-        $namenVan = fn(array $f) => (function ($z) { $n = array_column($z['rijen'], 'klantnaam'); sort($n); return $n; })($zoek($f));
-        controleer('UT-48', 'zoeken op naam "alfa"', ['Zoek Alfa'], $namenVan(['zoek' => 'alfa']));
-        controleer('UT-48', 'zoeken op "zoek" geeft alle drie, ook de geannuleerde', ['Zoek Alfa', 'Zoek Beta', 'Zoek Gamma'], $namenVan(['zoek' => 'zoek']));
-        controleer('UT-48', 'zoeken op een deel van het telefoonnummer', ['Zoek Beta'], $namenVan(['zoek' => '0655555']));
-        controleer('DB-41', 'telefoon zoeken met spaties ("06 98765") werkt ook', ['Zoek Alfa'], $namenVan(['zoek' => '06 98765']));
-        controleer('DB-42', 'zoeken op e-mailadres', ['Zoek Beta'], $namenVan(['zoek' => 'beta@example']));
-        controleer('UT-48', 'status actief: geannuleerde zit er niet in', ['Zoek Alfa', 'Zoek Gamma'], $namenVan(['status' => 'actief']));
-        controleer('UT-48', 'status geannuleerd: alleen Beta', ['Zoek Beta'], $namenVan(['status' => 'geannuleerd']));
-        controleer('DB-43', 'zoekterm % is geen jokerteken: geen resultaat', [], $namenVan(['zoek' => '%']));
-        controleer('DB-44', 'zoekterm _ is geen jokerteken: geen resultaat', [], $namenVan(['zoek' => '_']));
-        controleer('DB-45', "SQL-injectie in zoekterm geeft geen rijen en geen fout", [], $namenVan(['zoek' => "' OR 1=1 --"]));
-        controleer('DB-46', 'totaal en aantal pagina\'s kloppen', [3, 1], [$zoek([])['totaal'], $zoek([])['paginas']]);
-        controleer('DB-47', 'andere dag is leeg', 0, $zoek(['van' => '2030-01-20', 'tot' => '2030-01-20'])['totaal']);
-        $z = $zoek(['status' => 'actief']);
-        controleer('DB-48', 'lijstrij heeft telefoon, baan en klantnaam', ['0698765432', 5, 'Zoek Alfa'], [$z['rijen'][0]['telefoon'], (int) $z['rijen'][0]['baan_nummer'], $z['rijen'][0]['klantnaam']]);
+        // Zoeken: $vandaag = 2030-01-09 maakt de test onafhankelijk van de echte datum (alles van 2030-01-08 en eerder is "voorbij")
+        $zoekRijen = fn(string $zoek, string $vandaag = '2030-01-09') => medewerkerZoekReserveringen($pdo, $zoek, $vandaag);
+        $namenVan = fn(string $zoek, string $vandaag = '2030-01-09') => (function ($rijen) { $n = array_column($rijen, 'klantnaam'); sort($n); return $n; })($zoekRijen($zoek, $vandaag));
+        controleer('UT-48', 'zoeken op naam "alfa"', ['Zoek Alfa'], $namenVan('alfa'));
+        controleer('UT-48', 'zoeken op "zoek" geeft alle drie, ook de geannuleerde', ['Zoek Alfa', 'Zoek Beta', 'Zoek Gamma'], $namenVan('zoek'));
+        controleer('DB-41', 'zoeken op een deel van het telefoonnummer', ['Zoek Beta'], $namenVan('0655555'));
+        controleer('DB-42', 'telefoon met spaties ("06 98765"), streepjes en +31 vindt hetzelfde nummer', [['Zoek Alfa'], ['Zoek Alfa'], ['Zoek Alfa']],
+            [$namenVan('06 98765'), $namenVan('06-9876 5432'), $namenVan('+31 6 98765432')]);
+        controleer('DB-43', 'zoeken op e-mailadres (deel)', ['Zoek Beta'], $namenVan('beta@example'));
+        controleer('DB-44', 'zoekterm % is geen jokerteken: geen resultaat', [], $namenVan('%'));
+        controleer('DB-45', 'zoekterm _ is geen jokerteken: geen resultaat', [], $namenVan('_'));
+        controleer('DB-46', "SQL-injectie in zoekterm geeft geen rijen en geen fout", [[], []], [$namenVan("' OR 1=1 --"), $namenVan("x'); DROP TABLE reserveringen; --")]);
+        controleer('DB-47', 'zonder zoekterm: alles vanaf vandaag, ook de geannuleerde en latere dagen (12 januari)', ['Piet Test', 'Zoek Alfa', 'Zoek Beta', 'Zoek Gamma'], $namenVan(''));
+        controleer('DB-48', 'volgorde: op datum en starttijd (Beta 14:00, Alfa 15:00, Gamma 17:00, daarna 12 januari)', ['Zoek Beta', 'Zoek Alfa', 'Zoek Gamma', 'Piet Test'], array_column($zoekRijen(''), 'klantnaam'));
+        controleer('DB-51', 'een voorbije dag (8 januari en eerder) staat niet in de lijst, ook niet bij zoeken', [[], []], [$namenVan('Piet', '2030-01-13'), $namenVan('Oud Gast')]);
+        controleer('DB-52', 'de dag zelf telt mee: "vandaag" = 2030-01-12 toont alleen de reservering van die dag', ['Piet Test'], $namenVan('', '2030-01-12'));
+        controleer('DB-53', 'de rijen van voorbije dagen blijven in de database', true, (int) $pdo->query("SELECT COUNT(*) FROM reserveringen WHERE datum < '2030-01-09'")->fetchColumn() > 0);
+        $z = $zoekRijen('alfa');
+        controleer('DB-54', 'lijstrij heeft telefoon, baan en klantnaam', ['0698765432', 5, 'Zoek Alfa'], [$z[0]['telefoon'], (int) $z[0]['baan_nummer'], $z[0]['klantnaam']]);
+        // Account: naam, "voornaam achternaam", e-mail en telefoon van het account (de reservering van Anouk staat op 8 januari)
+        controleer('DB-55', 'account: zoeken op achternaam, "voornaam achternaam" en account-e-mail', [['Anouk Jansen'], ['Anouk Jansen'], ['Anouk Jansen']],
+            [array_values(array_unique($namenVan('jansen', '2030-01-08'))), array_values(array_unique($namenVan('anouk jansen', '2030-01-08'))), array_values(array_unique($namenVan('anouk@example.com', '2030-01-08')))]);
+        controleer('DB-56', 'account: telefoon van het account (06 1234) en het afwijkende nummer van de reservering (+31 6 1111 1111)', [true, ['Anouk Jansen']],
+            [in_array('Anouk Jansen', $namenVan('06 1234', '2030-01-08'), true), $namenVan('06 1111 1111', '2030-01-08')]);
+        // Echte datum: een reservering van gisteren (direct ingevoegd, de validatie weigert het verleden), van vandaag en een geannuleerde van vandaag
+        $voegIn = fn(string $naam, string $datum, int $uur, string $status) => $pdo->prepare("INSERT INTO reserveringen (gast_naam, gast_telefoon, baan_id, datum, start_uur, uren, volwassenen, prijs, status) VALUES (?, '0644444444', ?, ?, ?, 1, 2, 24.00, ?)")
+            ->execute([$naam, $baanId(6), $datum, $uur, $status]);
+        $voegIn('Zzgisteren', date('Y-m-d', strtotime('-1 day')), 10, 'actief');
+        $idGisteren = (int) $pdo->lastInsertId();
+        $voegIn('Zzvandaag', date('Y-m-d'), 6, 'actief');
+        $voegIn('Zzgeannuleerd', date('Y-m-d'), 7, 'geannuleerd');
+        $voegIn('Zzmorgen', date('Y-m-d', strtotime('+1 day')), 6, 'actief');
+        $echt = fn(string $zoek) => array_column(medewerkerZoekReserveringen($pdo, $zoek, date('Y-m-d')), 'klantnaam');
+        controleer('DB-57', 'echte datum: gisteren niet, vandaag (ook als de tijd al voorbij is) en geannuleerd wel, op datum en tijd', ['Zzvandaag', 'Zzgeannuleerd', 'Zzmorgen'], $echt('zz'));
+        controleer('DB-58', 'echte datum: alle rijen in de lijst zijn van vandaag of later, ook zonder zoekterm', [true, true],
+            [array_reduce(medewerkerZoekReserveringen($pdo, '', date('Y-m-d')), fn($ok, $r) => $ok && $r['datum'] >= date('Y-m-d'), true), in_array('Zzvandaag', $echt(''), true)]);
+        controleer('DB-59', 'gisteren zoeken op naam of telefoon vindt niets', [[], []], [$echt('Zzgisteren'), $echt('0644444444') === [] ? [] : array_diff($echt('0644444444'), ['Zzvandaag', 'Zzgeannuleerd', 'Zzmorgen'])]);
+        controleer('DB-60', 'de reservering van gisteren is er nog en het detail (medewerkerReserveringOphalen) werkt', ['Zzgisteren', false], [$rij($idGisteren)['klantnaam'], medewerkerMagBewerken($rij($idGisteren))]);
         controleer('DB-49', 'onbekend id geeft null', null, medewerkerReserveringOphalen($pdo, 999999));
         controleer('DB-50', 'detail geeft maker en annuleerder', ['Femke Bakker', 'Femke Bakker'], [$rij($idB)['maker_naam'], $rij($idB)['annuleerder_naam']]);
+
+        // Concept van een nieuwe reservering: validatie met database (ruim vooruit, ver van de testdata; ook voor een medewerker geldt maximaal 6 maanden)
+        $cd = date('Y-m-d', strtotime('+7 weeks'));
+        $cdw = medewerkerConceptWaarden(['soort' => 'account', 'klant_id' => (string) $anouk, 'datum' => $cd, 'start_uur' => '14', 'uren' => '2',
+            'baan' => '3', 'volwassenen' => '2', 'kinderen' => '0', 'snackpakket' => 'geen']);
+        $cc = medewerkerValideerConcept($pdo, $cdw);
+        controleer('MC-20', 'geldig concept met account: geen fouten, klant gevonden, baan 3 vrij', [[], 'Jansen', true], [$cc['fouten'], $cc['klant']['achternaam'] ?? null, in_array(3, $cc['vrijeNummers'], true)]);
+        controleer('MC-21', 'klant die niet bestaat geeft fout bij klant_id', ['klant_id'], array_keys(medewerkerValideerConcept($pdo, ['klant_id' => '999999'] + $cdw)['fouten']));
+        controleer('MC-22', 'gast zonder naam geeft fout, ook zonder database-opzoeking', true, isset(medewerkerValideerConcept($pdo, ['soort' => 'gast', 'gast_naam' => ''] + $cdw)['fouten']['gast_naam']));
+        $cgast = medewerkerConceptWaarden(['soort' => 'gast', 'gast_naam' => 'Piet Puk', 'gast_telefoon' => '0612345678', 'datum' => $cd, 'start_uur' => '14', 'uren' => '2',
+            'baan' => '0', 'volwassenen' => '2', 'kinderen' => '0', 'snackpakket' => 'geen']);
+        controleer('MC-23', 'gast met automatische baan: geen fouten, 8 banen vrij', [[], 8], [medewerkerValideerConcept($pdo, $cgast)['fouten'], count(medewerkerValideerConcept($pdo, $cgast)['vrijeNummers'])]);
+        $mcId = medewerkerMaakReservering($pdo, medewerkerConceptNaarGegevens($medewerker, $cgast));
+        $mcR = medewerkerReserveringMetId($pdo, $mcId);
+        controleer('MC-24', 'opgeslagen concept: gast, maker en prijs door server berekend', ['Piet Puk', $medewerker, berekenPrijs($cd, 14, 2)], [$mcR['gast_naam'], (int) $mcR['gemaakt_door'], (float) $mcR['prijs']]);
+        $mcBaan = (int) $mcR['baan_nummer'];
+        controleer('MC-25', 'gekozen baan is bezet: fout bij baan', ['baan'], array_keys(medewerkerValideerConcept($pdo, ['baan' => (string) $mcBaan] + $cdw)['fouten']));
+        for ($i = 0; $i < 7; $i++) {
+            medewerkerMaakReservering($pdo, medewerkerConceptNaarGegevens($medewerker, $cgast));
+        }
+        controleer('MC-26', 'alle banen bezet: automatisch geeft fout bij baan', ['baan'], array_keys(medewerkerValideerConcept($pdo, $cgast)['fouten']));
     } finally {
         $pdo->rollBack();
     }

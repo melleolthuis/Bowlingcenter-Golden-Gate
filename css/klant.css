@@ -1,1 +1,4 @@
 /* Eigen stijl van het deel "klant". Laad via $extraCss = ["css/klant.css"]; in je pagina. Gebruik waar kan de klassen en variabelen uit style.css. */
+
+/* Controlepagina van het reserveren: geen eigen stijl nodig, alleen wat ruimte boven de knoppen. */
+.klant-bevestig { margin-top: 1rem; }
