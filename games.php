@@ -3,6 +3,8 @@
 // Eis 6: alleen ingelogde gebruikers komen hier. Niet ingelogd? beveiligPagina() stuurt naar inloggen.php
 // en na het inloggen komt de klant vanzelf terug op deze pagina.
 // Eis 7: games.php?reservering=ID toont de spelerslijst van één reservering (toevoegen en verwijderen).
+// Eis 9: op dezelfde pagina games toevoegen en verwijderen.
+// Eis 10: grafiek per baan (overzicht: gemiddelde per baan; reservering: gemiddelde per speler op die baan).
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, ['klant', 'medewerker']);
 require_once __DIR__ . '/includes/games_functies.php';
@@ -36,7 +38,7 @@ if ($reservering !== null) {
     if (isPost()) {
         controleerCsrf();
         if (!$magWijzigen) {
-            zetMelding('fout', 'Deze reservering is geannuleerd; de spelerslijst kan niet meer worden gewijzigd.');
+            zetMelding('fout', 'Deze reservering is geannuleerd; spelers, games en scores kunnen niet meer worden gewijzigd.');
             stuurDoor($terugUrl);
         }
         $actie = postWaarde('actie');
@@ -58,6 +60,24 @@ if ($reservering !== null) {
                 zetMelding('fout', 'Deze speler bestaat niet (meer).');
             }
             stuurDoor($terugUrl);
+        } elseif ($actie === 'game_toevoegen') {
+            // Eis 9: game toevoegen (krijgt het volgende volgnummer)
+            $volgnummer = gamesVoegGameToe($pdo, (int) $reservering['id']);
+            if ($volgnummer === null) {
+                zetMelding('fout', 'Er kunnen maximaal ' . MAX_GAMES_PER_RESERVERING . ' games bij een reservering.');
+            } else {
+                zetMelding('succes', 'Game ' . $volgnummer . ' is toegevoegd.');
+            }
+            stuurDoor($terugUrl . '#games');
+        } elseif ($actie === 'game_verwijderen') {
+            // Eis 9: game verwijderen, de scores van die game gaan mee
+            $gameId = filter_var($_POST['game_id'] ?? '', FILTER_VALIDATE_INT);
+            if ($gameId !== false && gamesVerwijderGame($pdo, (int) $reservering['id'], $gameId)) {
+                zetMelding('succes', 'De game en de scores van die game zijn verwijderd.');
+            } else {
+                zetMelding('fout', 'Deze game bestaat niet (meer).');
+            }
+            stuurDoor($terugUrl . '#games');
         } elseif ($actie === 'scores_opslaan') {
             // Eis 8: scores invoeren en wijzigen (leeg veld = score wissen)
             $uitkomst = gamesVerwerkScoreInvoer($_POST['score'] ?? [], $gameIds, $spelerIds);
@@ -71,9 +91,16 @@ if ($reservering !== null) {
         }
     }
     $statistiek = gamesSpelerStatistiek($scores, $spelerIds);
+    // Eis 10: grafiek van de spelers op deze baan
+    $grafiekRijen = gamesGrafiekSpelers($spelers, $statistiek);
+    $grafiekTitel = 'Gemiddelde score per speler op baan ' . (int) $reservering['baan'];
 } else {
     $reserveringen = gamesReserveringenVoorGebruiker($pdo, $gebruiker);
+    // Eis 10: grafiek met de gemiddelde score per baan
+    $grafiekRijen = gamesGrafiekBanen(gamesScoresPerBaan($pdo, $gebruiker));
+    $grafiekTitel = $isKlant ? 'Mijn gemiddelde score per baan' : 'Gemiddelde score per baan (alle reserveringen)';
 }
+$heeftGrafiekScores = array_filter(array_column($grafiekRijen, 'waarde'), fn($w) => $w !== null) !== [];
 
 $paginaTitel = 'Games en scores';
 $extraCss = ['css/games.css'];
@@ -138,10 +165,11 @@ require __DIR__ . '/includes/header.php';
         </table>
     </div>
 <?php endif; ?>
+<?= gamesGrafiekSectie($grafiekRijen, 'grafiek-banen', $grafiekTitel, $heeftGrafiekScores) ?>
 
 <?php else: ?>
     <p><a href="games.php">&larr; Terug naar het overzicht</a></p>
-    <h1>Spelers</h1>
+    <h1>Spelers en games</h1>
     <p>
         Reservering van <strong><?= e(dagNaam($reservering['datum'])) ?> <?= e(formatDatum($reservering['datum'])) ?></strong>,
         <?= e(formatTijd((int) $reservering['start_uur'])) ?> - <?= e(formatTijd((int) $reservering['start_uur'] + (int) $reservering['uren'])) ?>,
@@ -195,10 +223,48 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
     </div>
 
+    <section class="kaart-formulier games-games" id="games">
+        <h2>Games (<?= count($games) ?> van <?= MAX_GAMES_PER_RESERVERING ?>)</h2>
+<?php if ($games === []): ?>
+        <p>Er zijn nog geen games.</p>
+<?php else: ?>
+        <ul class="games-spelers">
+<?php foreach ($games as $game): $gid = (int) $game['id']; $aantalScores = count($scores[$gid] ?? []); ?>
+            <li>
+                <span class="games-speler-naam">Game <?= (int) $game['volgnummer'] ?>
+                    <span class="hulp">(<?= $aantalScores ?> <?= $aantalScores === 1 ? 'score' : 'scores' ?>)</span></span>
+<?php if ($magWijzigen): ?>
+                <form method="post" action="<?= e($terugUrl) ?>#games">
+                    <?= csrfVeld() ?>
+                    <input type="hidden" name="actie" value="game_verwijderen">
+                    <input type="hidden" name="game_id" value="<?= $gid ?>">
+                    <button class="knop knop-gevaar knop-klein" type="submit">Verwijder<span class="sr-only"> game <?= (int) $game['volgnummer'] ?></span></button>
+                </form>
+<?php endif; ?>
+            </li>
+<?php endforeach; ?>
+        </ul>
+<?php if ($magWijzigen): ?>
+        <p class="hulp">Let op: als je een game verwijdert, worden ook de scores van die game verwijderd. De andere games worden opnieuw genummerd.</p>
+<?php endif; ?>
+<?php endif; ?>
+<?php if ($magWijzigen): ?>
+<?php if (count($games) >= MAX_GAMES_PER_RESERVERING): ?>
+        <p>Het maximum van <?= MAX_GAMES_PER_RESERVERING ?> games is bereikt. Verwijder eerst een game.</p>
+<?php else: ?>
+        <form method="post" action="<?= e($terugUrl) ?>#games">
+            <?= csrfVeld() ?>
+            <input type="hidden" name="actie" value="game_toevoegen">
+            <button class="knop knop-primair" type="submit">Game <?= (int) gamesVolgendeVolgnummer(array_column($games, 'volgnummer')) ?> toevoegen</button>
+        </form>
+<?php endif; ?>
+<?php endif; ?>
+    </section>
+
     <section class="games-scores" id="scores">
         <h2>Scores</h2>
 <?php if ($games === []): ?>
-        <p>Er zijn nog geen games bij deze reservering. Voeg eerst een game toe om scores in te vullen.</p>
+        <p>Er zijn nog geen games bij deze reservering. Voeg hierboven bij Games eerst een game toe om scores in te vullen.</p>
 <?php elseif ($spelers === []): ?>
         <p>Voeg eerst spelers toe om scores in te vullen.</p>
 <?php else: ?>
@@ -253,6 +319,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php endif; ?>
     </section>
+<?= gamesGrafiekSectie($grafiekRijen, 'grafiek-spelers', $grafiekTitel, $heeftGrafiekScores) ?>
 <?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
