@@ -21,3 +21,7 @@
 .games-scoretabel input.games-score-invoer { width: 4.5rem; min-height: 44px; text-align: right; }
 .games-scoretabel input.games-score-fout { border-color: var(--rood); border-width: 2px; background: #fde8eb; }
 .games-scores-knop { margin-top: 1rem; }
+
+/* Eis 9: games toevoegen en verwijderen */
+.games-games { margin-top: 2rem; }
+.games-games .games-speler-naam .hulp { font-weight: normal; }
