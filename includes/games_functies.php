@@ -9,7 +9,7 @@
  */
 function gamesReserveringenVoorGebruiker(PDO $pdo, array $gebruiker): array
 {
-    $sql = 'SELECT r.id, r.datum, r.start_uur, r.uren, r.status, b.nummer AS baan,
+    $sql = 'SELECT r.id, r.datum, r.start_uur, r.uren, r.volwassenen, r.kinderen, r.status, b.nummer AS baan,
                    COALESCE(CONCAT(g.voornaam, \' \', g.achternaam), r.gast_naam, \'Onbekend\') AS klant_naam,
                    (SELECT COUNT(*) FROM spelers s WHERE s.reservering_id = r.id) AS aantal_spelers,
                    (SELECT COUNT(*) FROM games ga WHERE ga.reservering_id = r.id) AS aantal_games
@@ -38,7 +38,7 @@ const GAMES_MAX_NAAM_LENGTE = 60;   // past bij spelers.naam VARCHAR(60)
  */
 function gamesHaalReservering(PDO $pdo, int $reserveringId, array $gebruiker): ?array
 {
-    $sql = 'SELECT r.id, r.klant_id, r.datum, r.start_uur, r.uren, r.status, b.nummer AS baan,
+    $sql = 'SELECT r.id, r.klant_id, r.datum, r.start_uur, r.uren, r.volwassenen, r.kinderen, r.status, b.nummer AS baan,
                    COALESCE(CONCAT(g.voornaam, \' \', g.achternaam), r.gast_naam, \'Onbekend\') AS klant_naam
             FROM reserveringen r
             JOIN banen b ON b.id = r.baan_id
@@ -63,46 +63,70 @@ function gamesSpelers(PDO $pdo, int $reserveringId): array
 }
 
 /**
- * Controleert de naam van een nieuwe speler (zonder database, getest in tests/games_test.php).
- * $bestaandeNamen: de namen die al in de spelerslijst staan. Geeft een foutmelding of null als het goed is.
+ * Hoeveel invulvakken voor spelers er komen: het aantal gereserveerde personen,
+ * minimaal 1, maximaal MAX_SPELERS_PER_RESERVERING. Staan er al meer spelers in, dan zoveel vakken.
  */
-function gamesValideerSpelerNaam(string $naam, array $bestaandeNamen): ?string
+function gamesAantalSpelerVakken(int $personen, int $aantalSpelers): int
 {
-    // Eerst de grens: bij een volle lijst maakt de naam niet meer uit.
-    if (count($bestaandeNamen) >= MAX_SPELERS_PER_RESERVERING) {
-        return 'Het maximaal aantal spelers is ' . MAX_SPELERS_PER_RESERVERING . '. Verwijder eerst een speler om een nieuwe toe te voegen.';
-    }
-    $lengte = mb_strlen($naam);
-    if ($lengte < 1) {
-        return 'Vul de naam van de speler in.';
-    }
-    if ($lengte > GAMES_MAX_NAAM_LENGTE) {
-        return 'De naam mag maximaal ' . GAMES_MAX_NAAM_LENGTE . ' tekens hebben.';
-    }
-    foreach ($bestaandeNamen as $bestaand) {
-        if (mb_strtolower($bestaand) === mb_strtolower($naam)) {
-            return 'Er staat al een speler met deze naam in de lijst.';
-        }
-    }
-    return null;
-}
-
-/** Voegt een speler toe aan een reservering. */
-function gamesVoegSpelerToe(PDO $pdo, int $reserveringId, string $naam): void
-{
-    $stmt = $pdo->prepare('INSERT INTO spelers (reservering_id, naam) VALUES (?, ?)');
-    $stmt->execute([$reserveringId, $naam]);
+    return max(1, min(MAX_SPELERS_PER_RESERVERING, max($personen, $aantalSpelers)));
 }
 
 /**
- * Verwijdert een speler, maar alleen als die bij deze reservering hoort.
- * Zijn scores gaan mee (ON DELETE CASCADE). Geeft true als er echt iets is verwijderd.
+ * Controleert de ingevulde namen (zonder database, getest in tests/games_test.php).
+ * $invoer: wat er uit het formulier komt (spelers[0], spelers[1], ...). Alleen vakken 0 t/m $aantalVakken-1 tellen.
+ * Geeft ['namen' => [vak => naam of ''], 'fouten' => [vak => melding]].
  */
-function gamesVerwijderSpeler(PDO $pdo, int $reserveringId, int $spelerId): bool
+function gamesVerwerkSpelerInvoer(mixed $invoer, int $aantalVakken): array
 {
-    $stmt = $pdo->prepare('DELETE FROM spelers WHERE id = ? AND reservering_id = ?');
-    $stmt->execute([$spelerId, $reserveringId]);
-    return $stmt->rowCount() > 0;
+    $invoer = is_array($invoer) ? $invoer : [];
+    $uitkomst = ['namen' => [], 'fouten' => []];
+    $gezien = [];
+    for ($vak = 0; $vak < $aantalVakken; $vak++) {
+        $waarde = $invoer[$vak] ?? '';
+        $naam = is_string($waarde) ? trim($waarde) : '';
+        $uitkomst['namen'][$vak] = $naam;
+        if ($naam === '') {
+            continue;   // leeg vak: geen speler
+        }
+        if (mb_strlen($naam) > GAMES_MAX_NAAM_LENGTE) {
+            $uitkomst['fouten'][$vak] = 'De naam mag maximaal ' . GAMES_MAX_NAAM_LENGTE . ' tekens hebben.';
+        } elseif (isset($gezien[mb_strtolower($naam)])) {
+            $uitkomst['fouten'][$vak] = 'Deze naam staat er al. Gebruik bijvoorbeeld ook een achternaam.';
+        }
+        $gezien[mb_strtolower($naam)] = true;
+    }
+    return $uitkomst;
+}
+
+/**
+ * Slaat de spelerslijst op in één transactie. Vak 1 hoort bij de eerste bestaande speler, enzovoort.
+ * Naam veranderd: de naam wordt aangepast (scores blijven). Vak leeg gemaakt: de speler en zijn scores
+ * worden verwijderd (ON DELETE CASCADE). Nieuw vak ingevuld: de speler wordt toegevoegd.
+ */
+function gamesSlaSpelersOp(PDO $pdo, int $reserveringId, array $bestaande, array $namen): void
+{
+    $toevoegen = $pdo->prepare('INSERT INTO spelers (reservering_id, naam) VALUES (?, ?)');
+    $wijzigen = $pdo->prepare('UPDATE spelers SET naam = ? WHERE id = ? AND reservering_id = ?');
+    $verwijderen = $pdo->prepare('DELETE FROM spelers WHERE id = ? AND reservering_id = ?');
+    $pdo->beginTransaction();
+    try {
+        foreach ($namen as $vak => $naam) {
+            $speler = $bestaande[$vak] ?? null;
+            if ($speler === null) {
+                if ($naam !== '') {
+                    $toevoegen->execute([$reserveringId, $naam]);
+                }
+            } elseif ($naam === '') {
+                $verwijderen->execute([(int) $speler['id'], $reserveringId]);
+            } elseif ($naam !== $speler['naam']) {
+                $wijzigen->execute([$naam, (int) $speler['id'], $reserveringId]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $fout) {
+        $pdo->rollBack();
+        throw $fout;
+    }
 }
 
 // --- Eis 8: scores -------------------------------------------------------------
