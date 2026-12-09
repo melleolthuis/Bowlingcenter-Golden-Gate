@@ -275,3 +275,120 @@ function gamesSpelerStatistiek(array $scores, array $spelerIds): array
     }
     return $statistiek;
 }
+
+// --- Eis 10: grafiek per baan ------------------------------------------------
+
+/** Gemiddelde score, afgerond op een heel getal. Geeft null als er nog geen scores zijn. */
+function gamesGemiddelde(int $totaal, int $aantal): ?int
+{
+    return $aantal === 0 ? null : (int) round($totaal / $aantal);
+}
+
+/**
+ * De gemiddelde score per baan, voor alle banen (ook banen zonder scores).
+ * Een klant ziet alleen de scores van zijn eigen reserveringen, een medewerker alle scores.
+ * Geeft per baan ['baan' => nummer, 'totaal' => som, 'aantal' => aantal scores].
+ */
+function gamesScoresPerBaan(PDO $pdo, array $gebruiker): array
+{
+    // Het klantfilter staat in de ON, zodat banen zonder scores toch in de lijst blijven.
+    $sql = 'SELECT b.nummer AS baan, COALESCE(SUM(sc.punten), 0) AS totaal, COUNT(sc.punten) AS aantal
+            FROM banen b
+            LEFT JOIN reserveringen r ON r.baan_id = b.id' . ($gebruiker['rol'] === 'klant' ? ' AND r.klant_id = ?' : '') . '
+            LEFT JOIN games ga ON ga.reservering_id = r.id
+            LEFT JOIN scores sc ON sc.game_id = ga.id
+            GROUP BY b.id, b.nummer
+            ORDER BY b.nummer';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($gebruiker['rol'] === 'klant' ? [$gebruiker['id']] : []);
+    return $stmt->fetchAll();
+}
+
+/** Rijen voor de grafiek op het overzicht: één staaf per baan met de gemiddelde score. */
+function gamesGrafiekBanen(array $perBaan): array
+{
+    $rijen = [];
+    foreach ($perBaan as $baan) {
+        $aantal = (int) $baan['aantal'];
+        $rijen[] = [
+            'label'  => 'Baan ' . (int) $baan['baan'],
+            'waarde' => gamesGemiddelde((int) $baan['totaal'], $aantal),
+            'extra'  => $aantal . ($aantal === 1 ? ' score' : ' scores'),
+        ];
+    }
+    return $rijen;
+}
+
+/** Rijen voor de grafiek bij één reservering (één baan): één staaf per speler met zijn gemiddelde. */
+function gamesGrafiekSpelers(array $spelers, array $statistiek): array
+{
+    $rijen = [];
+    foreach ($spelers as $speler) {
+        $st = $statistiek[(int) $speler['id']] ?? ['totaal' => 0, 'aantal' => 0];
+        $rijen[] = [
+            'label'  => $speler['naam'],
+            'waarde' => gamesGemiddelde((int) $st['totaal'], (int) $st['aantal']),
+            'extra'  => $st['aantal'] . ($st['aantal'] === 1 ? ' game' : ' games'),
+        ];
+    }
+    return $rijen;
+}
+
+/**
+ * Tekent een liggende staafgrafiek als SVG (zonder JavaScript en zonder inline style, past bij de CSP).
+ * De as loopt altijd van 0 tot MAX_SCORE, zodat grafieken met elkaar te vergelijken zijn.
+ * $rijen: [['label' => tekst, 'waarde' => int|null, 'extra' => tekst], ...]
+ */
+function gamesGrafiekSvg(array $rijen, string $id, string $titel): string
+{
+    $h = fn(string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+    $breedte = 360; $labelBreedte = 96; $staafRuimte = 216; $boven = 24; $rijHoogte = 30; $staafHoogte = 16;
+    $hoogte = $boven + count($rijen) * $rijHoogte + 6;
+    $svg = '<svg class="games-grafiek" viewBox="0 0 ' . $breedte . ' ' . $hoogte . '" role="img" aria-labelledby="' . $h($id) . '-titel">'
+         . '<title id="' . $h($id) . '-titel">' . $h($titel) . '</title>';
+    // rasterlijnen en getallen langs de as: 0, 100, 200, 300
+    for ($stap = 0; $stap <= MAX_SCORE; $stap += 100) {
+        $x = $labelBreedte + (int) round($stap / MAX_SCORE * $staafRuimte);
+        $svg .= '<line class="games-grafiek-raster" x1="' . $x . '" y1="' . ($boven - 6) . '" x2="' . $x . '" y2="' . ($hoogte - 4) . '"/>'
+              . '<text class="games-grafiek-as" x="' . $x . '" y="14" text-anchor="middle">' . $stap . '</text>';
+    }
+    foreach ($rijen as $i => $rij) {
+        $y = $boven + $i * $rijHoogte + (int) (($rijHoogte - $staafHoogte) / 2);
+        $midden = $y + (int) ($staafHoogte / 2) + 5;
+        $label = mb_strlen($rij['label']) > 11 ? mb_substr($rij['label'], 0, 10) . '…' : $rij['label'];
+        $tip = $rij['label'] . ': ' . ($rij['waarde'] === null ? 'nog geen scores' : 'gemiddeld ' . $rij['waarde'] . ' (' . $rij['extra'] . ')');
+        $svg .= '<g class="games-grafiek-rij"><title>' . $h($tip) . '</title>'
+              . '<text class="games-grafiek-label" x="' . ($labelBreedte - 10) . '" y="' . $midden . '" text-anchor="end">' . $h($label) . '</text>';
+        if ($rij['waarde'] === null) {
+            $svg .= '<text class="games-grafiek-leeg" x="' . ($labelBreedte + 6) . '" y="' . $midden . '">nog geen scores</text>';
+        } else {
+            $lengte = max(4, (int) round(min($rij['waarde'], MAX_SCORE) / MAX_SCORE * $staafRuimte));
+            $svg .= '<rect class="games-grafiek-staaf" x="' . $labelBreedte . '" y="' . $y . '" width="' . $lengte . '" height="' . $staafHoogte . '" rx="4"/>'
+                  . '<text class="games-grafiek-waarde" x="' . ($labelBreedte + $lengte + 6) . '" y="' . $midden . '">' . (int) $rij['waarde'] . '</text>';
+        }
+        $svg .= '</g>';
+    }
+    return $svg . '</svg>';
+}
+
+/**
+ * Het blok met de grafiek, plus dezelfde gegevens als tabel (voor schermlezers en wie liever getallen leest).
+ * Zonder scores komt er alleen een korte uitleg in plaats van een lege grafiek.
+ */
+function gamesGrafiekSectie(array $rijen, string $id, string $titel, bool $heeftScores): string
+{
+    $h = fn(string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+    $html = '<section class="kaart-formulier games-grafiek-blok" id="' . $h($id) . '"><h2>' . $h($titel) . '</h2>';
+    if (!$heeftScores) {
+        return $html . '<p>Er zijn nog geen scores, dus er is nog geen grafiek. Vul eerst scores in.</p></section>';
+    }
+    $html .= '<p class="hulp">Elke staaf is de gemiddelde score per game (0 tot en met ' . MAX_SCORE . ').</p>'
+           . gamesGrafiekSvg($rijen, $id, $titel)
+           . '<details class="games-grafiek-tabel"><summary>Bekijk als tabel</summary><div class="tabel-wrap">'
+           . '<table class="tabel tabel-gestreept"><thead><tr><th scope="col">Naam</th><th scope="col" class="getal">Gemiddelde</th><th scope="col" class="getal">Aantal</th></tr></thead><tbody>';
+    foreach ($rijen as $rij) {
+        $html .= '<tr><th scope="row">' . $h($rij['label']) . '</th><td class="getal">'
+               . ($rij['waarde'] === null ? '&ndash;' : (int) $rij['waarde']) . '</td><td class="getal">' . $h($rij['extra']) . '</td></tr>';
+    }
+    return $html . '</tbody></table></div></details></section>';
+}

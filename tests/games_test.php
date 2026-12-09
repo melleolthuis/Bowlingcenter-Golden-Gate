@@ -61,5 +61,23 @@ controleer('GT-27', 'laatste game verwijderd: niets hernummeren', [],
     gamesHernummer([['id' => 20, 'volgnummer' => 1], ['id' => 21, 'volgnummer' => 2]]));
 controleer('GT-28', 'geen games over: niets hernummeren', [], gamesHernummer([]));
 
+// Eis 10: grafiek per baan
+controleer('GT-29', 'gemiddelde 297 / 2 games = 149 (afgerond)', 149, gamesGemiddelde(297, 2));
+controleer('GT-30', 'geen scores: geen gemiddelde', null, gamesGemiddelde(0, 0));
+$rijen = gamesGrafiekBanen([['baan' => '1', 'totaal' => '297', 'aantal' => '2'], ['baan' => '2', 'totaal' => '0', 'aantal' => '0']]);
+controleer('GT-31', 'per baan: label, gemiddelde en aantal', ['label' => 'Baan 1', 'waarde' => 149, 'extra' => '2 scores'], $rijen[0]);
+controleer('GT-32', 'baan zonder scores staat er wel in, zonder gemiddelde', null, $rijen[1]['waarde']);
+$rijen = gamesGrafiekSpelers([['id' => 10, 'naam' => 'Anouk'], ['id' => 12, 'naam' => 'Bram']],
+    gamesSpelerStatistiek([1 => [10 => 142], 2 => [10 => 155]], [10, 12]));
+controleer('GT-33', 'per speler: gemiddelde van Anouk = 149', 149, $rijen[0]['waarde']);
+controleer('GT-34', 'speler zonder scores: geen gemiddelde', null, $rijen[1]['waarde']);
+$svg = gamesGrafiekSvg([['label' => 'Baan 1', 'waarde' => MAX_SCORE, 'extra' => '1 score'], ['label' => 'Baan 2', 'waarde' => 150, 'extra' => '1 score']], 'test', 'Test');
+controleer('GT-35', 'score 300 geeft een volle staaf (216 breed)', true, str_contains($svg, 'width="216"'));
+controleer('GT-36', 'score 150 geeft een halve staaf (108 breed)', true, str_contains($svg, 'width="108"'));
+$svg = gamesGrafiekSvg([['label' => '<script>x</script>', 'waarde' => 100, 'extra' => '1 game']], 'test', 'Test');
+controleer('GT-37', 'naam met HTML wordt veilig getoond in de grafiek', false, str_contains($svg, '<script>'));
+$svg = gamesGrafiekSvg([['label' => str_repeat('a', 30), 'waarde' => null, 'extra' => '0 games']], 'test', 'Test');
+controleer('GT-38', 'lange naam wordt ingekort, zonder score geen staaf', [true, false], [str_contains($svg, str_repeat('a', 10) . '…'), str_contains($svg, '<rect')]);
+
 echo "\n$gelukt geslaagd, $mislukt mislukt\n";
 exit($mislukt === 0 ? 0 : 1);
