@@ -36,10 +36,18 @@ if (isPost()) {
     $r = medewerkerReserveringMetId($pdo, $nieuwId);
     $klant = medewerkerKlantMetId($pdo, $klantId);
     try {
-        verstuurMail($pdo, $klant['email'], 'Bevestiging van je reservering',
-            medewerkerBevestigingsTekst($klant['voornaam'] . ' ' . $klant['achternaam'], $r));
+        $naam = $klant['voornaam'] . ' ' . $klant['achternaam'];
+        verstuurMail(
+            $pdo,
+            $klant['email'],
+            'Bevestiging van je reservering',
+            medewerkerBevestigingsTekst($naam, $r),
+            $nieuwId,
+            medewerkerBevestigingsHtml($naam, $r)
+        );
     } catch (Throwable $e) {
-        // een mailfout maakt de reservering niet ongedaan; niets loggen (persoonsgegevens)
+        // Een mailfout maakt de reservering niet ongedaan; log geen persoonsgegevens.
+        error_log('Bevestigingsmail kon niet worden verwerkt.');
     }
     stuurDoor('reserveren.php?klaar=' . $nieuwId);
 }
