@@ -40,6 +40,7 @@ if (!isPost() && getWaarde('aanpassen') === '1') {
 if (isPost()) {
     controleerCsrf();
     $w = medewerkerConceptWaarden($_POST);   // alleen bekende velden; de prijs komt nooit uit het formulier
+    $w = medewerkerPasBaanAan($w, $banen);   // alleen hekjes + baan zonder hekjes: automatisch een hekjesbaan zoeken
     $fouten = medewerkerValideerConcept($pdo, $w)['fouten'];
     if (!$fouten) {
         medewerkerBewaarSessieConcept('medewerker_concept', $medewerkerId, $w);

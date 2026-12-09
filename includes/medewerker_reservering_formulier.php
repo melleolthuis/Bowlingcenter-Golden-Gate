@@ -45,14 +45,14 @@ function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieu
                     <option value="0"<?= gekozen($w['baan'], '0') ?>>Automatisch een vrije baan</option>
 <?php endif; ?>
 <?php foreach ($banen as $b): ?>
-                    <option value="<?= e($b['nummer']) ?>"<?= gekozen($w['baan'], $b['nummer']) ?>>Baan <?= e($b['nummer']) ?><?= $b['hekjes'] ? ' (met hekjes)' : '' ?></option>
+                    <option value="<?= e($b['nummer']) ?>" data-hekjes="<?= $b['hekjes'] ? '1' : '0' ?>"<?= gekozen($w['baan'], $b['nummer']) ?>>Baan <?= e($b['nummer']) ?><?= $b['hekjes'] ? ' (met hekjes)' : '' ?></option>
 <?php endforeach; ?>
                 </select>
                 <?= veldFout($fouten, 'baan') ?>
             </div>
 <?php endif; ?>
 <?php if ($nieuw): ?>
-            <label class="vink"><input type="checkbox" name="alleen_hekjes" value="1"<?= gekozen($w['alleen_hekjes'], '1', ' checked') ?>> <span>Alleen een baan met hekjes (voor kinderen)</span></label>
+            <label class="hekjes-schakelaar"><input type="checkbox" name="alleen_hekjes" value="1"<?= gekozen($w['alleen_hekjes'], '1', ' checked') ?>><span class="schakelaar-knop" aria-hidden="true"></span><span class="schakelaar-tekst"><strong>Alleen een baan met hekjes</strong><small>Voor kinderen. Het systeem kiest zelf een vrije baan met hekjes.</small></span></label>
 <?php endif; ?>
 
             <div class="res-twee">
