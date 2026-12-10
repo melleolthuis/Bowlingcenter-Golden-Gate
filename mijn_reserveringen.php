@@ -265,10 +265,13 @@ if ($wijzigId !== null && $wijzigSleutel === '') {
     $wijzigSleutel = bin2hex(random_bytes(16));
 }
 
+// Tijdens het wijzigen tonen we alleen het formulier of de controle, niet de lijsten.
+$bezigMetWijzigen = $wijzigReservering !== null && klantMagReserveringWijzigen($wijzigReservering);
+
 require __DIR__ . '/includes/header.php';
 ?>
-<div class="container pagina">
-    <h1>Mijn reserveringen</h1>
+<div class="container pagina<?= $bezigMetWijzigen ? ' reservering-pagina klant-wijzig-pagina' : '' ?>">
+    <h1><?= $bezigMetWijzigen ? 'Reservering wijzigen' : 'Mijn reserveringen' ?></h1>
     <?= toonMelding() ?>
     <?php if ($fouten): ?>
         <?= meldingHtml('fout', implode(' ', $fouten)) ?>
@@ -427,7 +430,6 @@ require __DIR__ . '/includes/header.php';
             </section>
         <?php else: ?>
             <section class="kaart klant-reservering-formulier">
-                <h2>Reservering wijzigen</h2>
                 <p class="hulp">Je kunt je reservering tot één uur voor aanvang wijzigen. De beschikbaarheid en prijs worden opnieuw gecontroleerd.</p>
                 <form class="formulier nieuwe-reservering" method="post" action="mijn_reserveringen.php?wijzigen=<?= e($wijzigId) ?>">
                     <?= csrfVeld() ?>
@@ -447,6 +449,7 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     <?php endif; ?>
 
+    <?php if (!$bezigMetWijzigen): ?>
     <section class="sectie">
         <h2>Aankomende reserveringen</h2>
         <?php if (!$aankomend): ?>
@@ -479,5 +482,6 @@ require __DIR__ . '/includes/header.php';
             <p>Je hebt geen geannuleerde reserveringen.</p>
         <?php endif; ?>
     </details>
+    <?php endif; ?>
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
