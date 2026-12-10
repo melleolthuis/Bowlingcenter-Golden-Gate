@@ -204,7 +204,16 @@ controleer('UT-47', 'niet bewerkbaar: geannuleerd', false, $bewerk(['status' => 
 controleer('UT-47', 'niet bewerkbaar: gisteren (verleden)', false, $bewerk(['datum' => '2030-01-06']));
 controleer('MW-73', 'niet bewerkbaar: vandaag 12:00 is al begonnen', false, $bewerk(['datum' => '2030-01-07', 'start_uur' => 12]));
 controleer('MW-74', 'wel bewerkbaar: vandaag 14:00 begint nog', true, $bewerk(['datum' => '2030-01-07', 'start_uur' => 14]));
-controleer('UT-46', 'medewerker mag binnen 24 uur (klant niet): start over 2 uur', [true, false], [$bewerk(['datum' => '2030-01-07', 'start_uur' => 14]), klantMagWijzigen('2030-01-07', 14, $nu)]);
+$nuBinnenUur = strtotime('2030-01-07 12:01:00');
+$medewerkerMagBinnenUur = medewerkerMagBewerken([
+    'status' => 'actief', 'datum' => '2030-01-07', 'start_uur' => 13,
+], $nuBinnenUur);
+controleer(
+    'UT-46',
+    'medewerker mag binnen 1 uur wijzigen, klant niet',
+    [true, false],
+    [$medewerkerMagBinnenUur, klantMagWijzigen('2030-01-07', 13, $nuBinnenUur)]
+);
 $actief = ['status' => 'actief'];
 controleer('UT-44', 'annuleerWaarden: status geannuleerd en wie het deed', ['status' => 'geannuleerd', 'geannuleerd_door' => 7], annuleerWaarden($actief, 7));
 controleer('UT-45', 'annuleerWaarden: al geannuleerd geeft null (dubbel annuleren kan niet)', null, annuleerWaarden(['status' => 'geannuleerd'], 7));

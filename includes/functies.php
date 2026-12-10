@@ -197,22 +197,32 @@ function verstuurMail(
     string $onderwerp,
     string $tekst,
     ?int $reserveringId = null,
-    ?string $html = null
+    ?string $html = null,
+    string $mailType = 'bevestiging',
+    string $mailSleutel = ''
 ): bool
 {
     if ($pdo->inTransaction()) {
         throw new LogicException('Verstuur e-mail nadat de reserveringstransactie is afgerond.');
+    }
+    if (!in_array($mailType, ['bevestiging', 'wijziging', 'annulering'], true)) {
+        throw new InvalidArgumentException('Ongeldig type uitgaande reserveringsmail.');
+    }
+    if (($mailType === 'wijziging' && !preg_match('/\A[a-f0-9]{32}\z/', $mailSleutel))
+        || ($mailType !== 'wijziging' && $mailSleutel !== '')
+    ) {
+        throw new InvalidArgumentException('Ongeldige sleutel voor uitgaande reserveringsmail.');
     }
 
     $onderwerp = mb_substr(trim(str_replace(["\r", "\n"], ' ', $onderwerp)), 0, 150);
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare(
-            "INSERT INTO uitgaande_mail (reservering_id, aan, onderwerp, tekst, status)
-             VALUES (?, ?, ?, ?, 'verzenden')
+            "INSERT INTO uitgaande_mail (reservering_id, mail_type, mail_sleutel, aan, onderwerp, tekst, status)
+             VALUES (?, ?, ?, ?, ?, ?, 'verzenden')
              ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)"
         );
-        $stmt->execute([$reserveringId, $aan, $onderwerp, $tekst]);
+        $stmt->execute([$reserveringId, $mailType, $mailSleutel, $aan, $onderwerp, $tekst]);
         $nieuwBericht = $stmt->rowCount() === 1;
         $mailId = (int) $pdo->lastInsertId();
 
@@ -225,6 +235,10 @@ function verstuurMail(
             return true;
         }
         if ($status === 'verzenden' && !$nieuwBericht) {
+            $pdo->commit();
+            return false;
+        }
+        if ($mailType === 'wijziging' && !$nieuwBericht) {
             $pdo->commit();
             return false;
         }
