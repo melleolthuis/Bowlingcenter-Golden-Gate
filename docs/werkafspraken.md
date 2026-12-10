@@ -28,7 +28,7 @@ Alleen `includes/menu.php` bewerken meerdere mensen: voeg één regel toe in het
 - Elk POST-formulier heeft `<?= csrfVeld() ?>` en de verwerkende pagina roept `controleerCsrf()` aan.
 - Elke beveiligde pagina begint met `beveiligPagina($pdo, 'klant' | 'medewerker' | 'beheerder' | [..])`. Een medewerkerspagina is ook voor de beheerder. Controleer in je eigen code ook of een rij bij de ingelogde gebruiker hoort (klant ziet alleen eigen reserveringen).
 - Geen foutdetails tonen; fouten gaan naar het serverlog (`error_log`).
-- E-mail versturen: `verstuurMail($pdo, $aan, $onderwerp, $tekst)`; dit verstuurt via PHPMailer/SMTP en registreert de status in `uitgaande_mail`. Configureer lokaal via `includes/mail_config.local.php` of SMTP-omgevingsvariabelen. Importeer voor bestaande databases eerst `migraties/001_uitgaande_mail.sql`.
+- E-mail versturen: `verstuurMail($pdo, $aan, $onderwerp, $tekst)`; dit verstuurt via PHPMailer/SMTP en registreert de status in `uitgaande_mail`. Configureer lokaal via `includes/mail_config.local.php` of SMTP-omgevingsvariabelen. Importeer voor bestaande databases eerst `migraties/001_uitgaande_mail.sql` en daarna `migraties/002_uitgaande_mail_type.sql`.
 
 ## Git-werkwijze
 - `main` is altijd werkend. Werk op een eigen branch per deel: `deel/klant`, `deel/games`, `deel/medewerker`; kleine commits met een Nederlandse boodschap.
@@ -37,7 +37,7 @@ Alleen `includes/menu.php` bewerken meerdere mensen: voeg één regel toe in het
 - Taken bijhouden met `bd` (zie `bd ready`), geen losse TODO-lijstjes.
 
 ## Database-wijzigingen
-- Pas `bowling.sql` niet zomaar aan. Maak een nieuw bestand `migraties/00X_naam.sql` (volgnummer, korte naam), voer het uit met `mariadb -uroot bowling < migraties/00X_naam.sql`, en vermeld de wijziging ook in `bowling.sql` (tabeldefinitie en een regel in de lijst 'Migraties' bovenaan) zodat een verse import klopt.
+- Pas `bowling.sql` niet zomaar aan. Maak een nieuw bestand `migraties/00X_naam.sql` (volgnummer, korte naam), voer het uit met `mariadb -uroot bowling < migraties/00X_naam.sql`, en vermeld de wijziging ook in `bowling.sql` (tabeldefinitie en een regel in de lijst 'Migraties' bovenaan) zodat een verse import klopt. Voer een migratie uit op de bestaande database; importeer `bowling.sql` niet opnieuw.
 - Na elke test: zet de database terug met `mariadb -uroot < bowling.sql`.
 
 ## Testaccounts

@@ -1,6 +1,7 @@
 -- Database Bowlingcenter Golden Gate. Importeren vervangt de bestaande database.
 -- Migraties verwerkt in dit bestand (nieuwste onderaan; zie docs/werkafspraken.md):
 --   migraties/001_uitgaande_mail.sql
+--   migraties/002_uitgaande_mail_type.sql
 DROP DATABASE IF EXISTS bowling;
 CREATE DATABASE bowling CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE bowling;
@@ -92,6 +93,8 @@ CREATE TABLE contactberichten (
 CREATE TABLE uitgaande_mail (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reservering_id INT NULL,
+    mail_type ENUM('bevestiging','wijziging','annulering') NOT NULL DEFAULT 'bevestiging',
+    mail_sleutel CHAR(32) NOT NULL DEFAULT '',
     aan VARCHAR(120) NOT NULL,
     onderwerp VARCHAR(150) NOT NULL,
     tekst TEXT NOT NULL,
@@ -99,7 +102,7 @@ CREATE TABLE uitgaande_mail (
     foutmelding VARCHAR(255) NULL,
     verzonden_op DATETIME NULL,
     aangemaakt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_uitgaande_mail_reservering (reservering_id),
+    UNIQUE KEY uq_uitgaande_mail_reservering_type_sleutel (reservering_id, mail_type, mail_sleutel),
     FOREIGN KEY (reservering_id) REFERENCES reserveringen(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
