@@ -107,7 +107,10 @@ require __DIR__ . '/includes/header.php';
 <?php for ($u = $start; $u < $start + $uren; $u++): ?>
         <p class="samenvatting-regel"><span>Tarief <?= e(formatTijd($u)) ?> tot <?= e(formatTijd($u + 1)) ?></span> <strong><?= e(formatEuro(tariefVoorUur($w['datum'], $u))) ?></strong></p>
 <?php endfor; ?>
-        <p class="samenvatting-regel samenvatting-totaal"><span>Totaalprijs</span> <strong><?= e(formatEuro(berekenPrijs($w['datum'], $start, $uren))) ?></strong></p>
+<?php foreach (extraKosten($w) as $omschrijving => $bedrag): ?>
+        <p class="samenvatting-regel"><span><?= e($omschrijving) ?></span> <strong><?= e(formatEuro($bedrag)) ?></strong></p>
+<?php endforeach; ?>
+        <p class="samenvatting-regel samenvatting-totaal"><span>Totaalprijs</span> <strong><?= e(formatEuro(berekenTotaalPrijs($w))) ?></strong></p>
 <?php if (heeftMagicBowlen($w['datum'], $start, $uren)): ?>
         <p class="res-magic">Let op: vanaf 22:00 is het magic bowlen.</p>
 <?php endif; ?>

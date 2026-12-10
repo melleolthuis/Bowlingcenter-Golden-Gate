@@ -40,6 +40,11 @@ const MAX_GAMES_PER_RESERVERING   = 10;
 
 const SNACKPAKKETTEN = ['geen' => 'Geen snackpakket', 'basis' => 'Snackpakket basis', 'luxe' => 'Snackpakket luxe'];
 
+// Prijzen van de extra's. Dit zijn eigen aannames: de opdracht noemt alleen de baantarieven.
+const SNACKPRIJZEN            = ['geen' => 0.0, 'basis' => 4.50, 'luxe' => 7.50];  // per persoon
+const KINDERPARTIJ_PER_KIND   = 6.00;
+const VRIJGEZELLENFEEST_PRIJS = 25.00;  // per reservering
+
 // Contactgegevens en privacy (plaatshouders: vul in voor de definitieve versie)
 const ADRES    = 'Kegelplein 8, 1234 AB Goudstad';
 const TELEFOON = '010 - 123 45 67';
