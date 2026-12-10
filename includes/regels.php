@@ -99,12 +99,20 @@ function tijdenOverlappen(int $start1, int $uren1, int $start2, int $uren2): boo
     return $start1 < $start2 + $uren2 && $start2 < $start1 + $uren1;
 }
 
-/** Mag de klant zelf nog wijzigen/annuleren? Medewerkers hebben deze grens niet. */
+/** Mag de klant zelf tot één uur voor aanvang nog wijzigen? Medewerkers hebben deze grens niet. */
 function klantMagWijzigen(string $datum, int $startUur, ?int $nu = null): bool
 {
     $nu = $nu ?? time();
     $start = strtotime($datum . ' ' . sprintf('%02d:00:00', $startUur));
     return $start - $nu >= MIN_UREN_VOORAF_KLANT * 3600;
+}
+
+/** Mag de klant zelf nog annuleren? */
+function klantMagAnnuleren(string $datum, int $startUur, ?int $nu = null): bool
+{
+    $nu = $nu ?? time();
+    $start = strtotime($datum . ' ' . sprintf('%02d:00:00', $startUur));
+    return $start - $nu >= MIN_UREN_VOORAF_KLANT_ANNULEREN * 3600;
 }
 
 function valideerScore(string $invoer): ?int

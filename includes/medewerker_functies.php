@@ -740,7 +740,7 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g, ?int $klantId 
         } elseif ($klantId !== null && (int) $huidig['klant_id'] !== $klantId) {
             $fouten['reservering'] = 'Deze reservering is niet gevonden.';
         } elseif ($klantId !== null && !klantMagWijzigen($huidig['datum'], (int) $huidig['start_uur'], $nu)) {
-            $fouten['reservering'] = 'Je kunt deze reservering alleen tot 24 uur voor aanvang wijzigen.';
+            $fouten['reservering'] = 'Je kunt deze reservering alleen tot 1 uur voor aanvang wijzigen.';
         } elseif (!medewerkerMagBewerken($huidig, $nu)) {
             $fouten['reservering'] = 'Deze reservering is geannuleerd of al begonnen en kan niet meer worden gewijzigd.';
         } else {

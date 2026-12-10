@@ -19,11 +19,110 @@ function controleerKlant(string $naam, bool $geslaagd): void
 
 $nu = strtotime('2030-01-07 12:00:00');
 $reservering = ['status' => 'actief', 'datum' => '2030-01-08', 'start_uur' => 12];
-controleerKlant('klant mag precies 24 uur vooraf wijzigen', klantMagReserveringBeheren($reservering, $nu));
+controleerKlant(
+    'klant mag precies 1 uur vooraf wijzigen',
+    klantMagReserveringWijzigen($reservering, strtotime('2030-01-08 11:00:00'))
+);
+controleerKlant(
+    'klant mag niet binnen 1 uur wijzigen',
+    !klantMagReserveringWijzigen($reservering, strtotime('2030-01-08 11:00:01'))
+);
+controleerKlant('klant mag precies 1 uur vooraf annuleren', klantMagReserveringAnnuleren($reservering, strtotime('2030-01-08 11:00:00')));
+controleerKlant('klant mag niet binnen 1 uur annuleren', !klantMagReserveringAnnuleren($reservering, strtotime('2030-01-08 11:00:01')));
 $reservering['start_uur'] = 11;
-controleerKlant('klant mag niet binnen 24 uur wijzigen', !klantMagReserveringBeheren($reservering, $nu));
+controleerKlant('klant mag niet binnen 1 uur wijzigen', !klantMagReserveringWijzigen($reservering, strtotime('2030-01-08 10:00:01')));
 $reservering['status'] = 'geannuleerd';
-controleerKlant('geannuleerde reservering kan niet meer worden beheerd', !klantMagReserveringBeheren($reservering, $nu));
+controleerKlant('geannuleerde reservering kan niet meer worden gewijzigd', !klantMagReserveringWijzigen($reservering, $nu));
+controleerKlant('geannuleerde reservering kan niet meer worden geannuleerd', !klantMagReserveringAnnuleren($reservering, $nu));
+
+$mailReservering = [
+    'id' => 42, 'datum' => '2030-01-12', 'start_uur' => 17, 'uren' => 2, 'baan_nummer' => 3,
+];
+$mailTekst = klantAnnuleringTekst('Piet', $mailReservering);
+$mailHtml = klantAnnuleringHtml('<Piet>', $mailReservering);
+controleerKlant(
+    'annuleringsmail bevat reserveringsgegevens en bevestiging',
+    str_contains($mailTekst, '#42')
+        && str_contains($mailTekst, '12-01-2030')
+        && str_contains($mailTekst, '17:00 tot 19:00')
+        && str_contains($mailTekst, 'Bowlingbaan: 3')
+        && str_contains($mailTekst, 'is geannuleerd')
+);
+controleerKlant(
+    'HTML-annuleringsmail gebruikt huisstijl en escaped klantnaam',
+    str_contains($mailHtml, 'Je reservering is geannuleerd')
+        && str_contains($mailHtml, 'cid:golden-gate-logo')
+        && str_contains($mailHtml, 'background:#CE0930')
+        && str_contains($mailHtml, '&lt;Piet&gt;')
+);
+$wijzigMailReservering = [
+    'id' => 43, 'datum' => '2030-01-12', 'start_uur' => 17, 'uren' => 2, 'baan_nummer' => 3,
+    'volwassenen' => 2, 'kinderen' => 1, 'snackpakket' => 'basis',
+    'kinderpartij' => false, 'vrijgezellenfeest' => false, 'prijs' => 61.5,
+];
+$wijzigMailTekst = klantWijzigingTekst('Piet', $wijzigMailReservering);
+$wijzigMailHtml = klantWijzigingHtml('<Piet>', $wijzigMailReservering);
+controleerKlant(
+    'wijzigingsmail bevat bijgewerkte gegevens, prijs en hetzelfde reserveringsnummer',
+    str_contains($wijzigMailTekst, '#43')
+        && str_contains($wijzigMailTekst, '12-01-2030')
+        && str_contains($wijzigMailTekst, '17:00 tot 19:00')
+        && str_contains($wijzigMailTekst, 'Bowlingbaan: 3')
+        && str_contains($wijzigMailTekst, 'Snackpakket basis')
+        && str_contains($wijzigMailTekst, '€ 61,50')
+        && str_contains($wijzigMailTekst, 'reserveringsnummer blijft hetzelfde')
+);
+controleerKlant(
+    'HTML-wijzigingsmail gebruikt Golden Gate-huisstijl en escaped klantnaam',
+    str_contains($wijzigMailHtml, 'Je reservering is gewijzigd')
+        && str_contains($wijzigMailHtml, 'cid:golden-gate-logo')
+        && str_contains($wijzigMailHtml, 'background:#CE0930')
+        && str_contains($wijzigMailHtml, '&lt;Piet&gt;')
+);
+$kaartReservering = [
+    'id' => 42, 'status' => 'actief', 'datum' => date('Y-m-d', strtotime('+2 days')),
+    'start_uur' => 15, 'uren' => 1, 'baan_nummer' => 3, 'volwassenen' => 2, 'kinderen' => 0,
+    'snackpakket' => 'geen', 'kinderpartij' => false, 'vrijgezellenfeest' => false, 'prijs' => 24,
+];
+ob_start();
+klantToonReservering($kaartReservering);
+$kaartHtml = (string) ob_get_clean();
+controleerKlant(
+    'beheeractie opent reserveringsdialoog via toegankelijke trigger',
+    str_contains($kaartHtml, 'href="mijn_reserveringen.php?beheer=42"')
+        && str_contains($kaartHtml, 'data-klant-beheer')
+        && str_contains($kaartHtml, 'aria-haspopup="dialog"')
+        && str_contains($kaartHtml, '>Reservering beheren</a>')
+        && str_contains($kaartHtml, 'Je kunt deze reservering nog wijzigen of annuleren tot')
+);
+$kaartReservering['datum'] = '2030-01-08';
+$kaartReservering['start_uur'] = 10;
+ob_start();
+klantToonReservering($kaartReservering, strtotime('2030-01-08 09:00:00'));
+$kaartHtml = (string) ob_get_clean();
+controleerKlant(
+    'precies 1 uur vooraf zijn wijzigen en annuleren beide toegestaan',
+    str_contains($kaartHtml, 'data-wijzigen-toegestaan="1"')
+        && str_contains($kaartHtml, 'Je kunt deze reservering nog wijzigen of annuleren tot')
+);
+ob_start();
+klantToonReservering($kaartReservering, strtotime('2030-01-08 09:00:01'));
+$kaartHtml = (string) ob_get_clean();
+controleerKlant(
+    'binnen 1 uur zijn beide acties verborgen en staat de juiste termijnmelding',
+    !str_contains($kaartHtml, 'data-klant-beheer')
+        && str_contains($kaartHtml, 'Je reservering begint binnen één uur. Je kunt deze daarom niet meer wijzigen of annuleren.')
+);
+$annuleringHtml = '';
+ob_start();
+klantToonGeannuleerdeReservering($kaartReservering + ['geannuleerd_op' => '2030-01-07 12:00:00']);
+$annuleringHtml = (string) ob_get_clean();
+controleerKlant(
+    'annuleringsarchief toont compacte regel met datum en annuleertijd',
+    str_contains($annuleringHtml, 'klant-annulering-regel')
+        && str_contains($annuleringHtml, '08-01-2030')
+        && str_contains($annuleringHtml, 'Geannuleerd op 07-01-2030 12:00')
+);
 
 try {
     $pdo = new PDO('mysql:host=localhost;dbname=bowling;charset=utf8mb4', 'root', '', [
@@ -82,8 +181,38 @@ if ($pdo !== null) {
                 'vrijgezellenfeest' => '',
                 'opmerking' => 'Aangepast door klant',
             ];
+            $eigenReserveringPreview = klantWijzigReserveringControleren($pdo, $id, $klantId, [
+                'datum' => $datum,
+                'start_uur' => '14',
+                'uren' => '1',
+                'baan' => (string) $baan['nummer'],
+                'volwassenen' => '2',
+                'kinderen' => '0',
+                'snackpakket' => 'geen',
+                'kinderpartij' => '',
+                'vrijgezellenfeest' => '',
+                'opmerking' => '',
+            ]);
+            controleerKlant(
+                'wijzigingscontrole sluit eigen reservering uit bij baanbeschikbaarheid',
+                ($eigenReserveringPreview['fouten'] ?? ['reservering' => 'missing']) === []
+            );
             $anderResultaat = klantWijzigReservering($pdo, $id, $andereKlantId, $invoer);
             controleerKlant('andere klant kan reservering niet wijzigen', is_array($anderResultaat));
+            $ongeldigeWijziging = klantWijzigReservering(
+                $pdo,
+                $id,
+                $klantId,
+                array_replace($invoer, ['datum' => 'not-a-date'])
+            );
+            $naOngeldigeWijziging = klantReserveringOphalen($pdo, $id, $klantId);
+            controleerKlant(
+                'ongeldige wijziging bewaart de oorspronkelijke reservering',
+                is_array($ongeldigeWijziging)
+                    && $naOngeldigeWijziging !== null
+                    && $naOngeldigeWijziging['datum'] === $datum
+                    && (int) $naOngeldigeWijziging['start_uur'] === 14
+            );
             $eigenResultaat = klantWijzigReservering($pdo, $id, $klantId, $invoer);
             $gewijzigd = klantReserveringOphalen($pdo, $id, $klantId);
             controleerKlant('eigen reservering wijzigen lukt', $eigenResultaat === true);
@@ -96,13 +225,66 @@ if ($pdo !== null) {
 
             $annuleringDoorAnder = klantAnnuleerReservering($pdo, $id, $andereKlantId);
             controleerKlant('andere klant kan reservering niet annuleren', is_array($annuleringDoorAnder));
-            $annulering = klantAnnuleerReservering($pdo, $id, $klantId);
+            $startTijd = strtotime($invoer['datum'] . ' 15:00:00');
+            $teLaat = klantAnnuleerReservering($pdo, $id, $klantId, $startTijd - 3599);
+            $naTeLatePoging = klantReserveringOphalen($pdo, $id, $klantId);
+            controleerKlant(
+                'annuleren binnen 1 uur wordt server-side geweigerd',
+                is_array($teLaat) && $naTeLatePoging !== null && $naTeLatePoging['status'] === 'actief'
+            );
+            $annulering = klantAnnuleerReservering($pdo, $id, $klantId, $startTijd - 3600);
             $naAnnuleren = klantReserveringOphalen($pdo, $id, $klantId);
-            controleerKlant('eigen reservering annuleren lukt', $annulering === true);
+            controleerKlant('eigen reservering annuleren lukt precies 1 uur vooraf', $annulering === true);
             controleerKlant(
                 'annuleren bewaart de reservering en zet status',
                 $naAnnuleren !== null && $naAnnuleren['status'] === 'geannuleerd'
             );
+            controleerKlant(
+                'geannuleerde baan is opnieuw beschikbaar',
+                in_array(
+                    (int) $baan['nummer'],
+                    array_column(medewerkerBeschikbareBanen($pdo, $invoer['datum'], 15, 1), 'nummer'),
+                    true
+                )
+            );
+
+            $mailInsert = $pdo->prepare(
+                "INSERT INTO uitgaande_mail (reservering_id, mail_type, aan, onderwerp, tekst, status)
+                 VALUES (?, ?, ?, ?, ?, 'opgeslagen')"
+            );
+            $mailInsert->execute([$id, 'bevestiging', 'anouk@example.com', 'Reserveringsbevestiging', 'Test']);
+            $mailInsert->execute([$id, 'annulering', 'anouk@example.com', 'Annuleringsbevestiging', 'Test']);
+            $mailCount = $pdo->prepare('SELECT COUNT(*) FROM uitgaande_mail WHERE reservering_id = ?');
+            $mailCount->execute([$id]);
+            $aantalMailTypes = (int) $mailCount->fetchColumn();
+            controleerKlant('bevestiging en annulering hebben aparte mailregistraties', $aantalMailTypes === 2);
+
+            $dubbeleAnnuleringGeblokkeerd = false;
+            try {
+                $mailInsert->execute([$id, 'annulering', 'anouk@example.com', 'Dubbel', 'Test']);
+            } catch (PDOException) {
+                $dubbeleAnnuleringGeblokkeerd = true;
+            }
+            controleerKlant('unieke mailregistratie blokkeert dubbele annulering', $dubbeleAnnuleringGeblokkeerd);
+
+            $wijzigMail = $pdo->prepare(
+                "INSERT INTO uitgaande_mail (reservering_id, mail_type, mail_sleutel, aan, onderwerp, tekst, status)
+                 VALUES (?, 'wijziging', ?, ?, ?, ?, 'opgeslagen')"
+            );
+            $wijzigMail->execute([$id, str_repeat('a', 32), 'anouk@example.com', 'Wijziging 1', 'Test']);
+            $wijzigMail->execute([$id, str_repeat('b', 32), 'anouk@example.com', 'Wijziging 2', 'Test']);
+            $meerdereWijzigingen = $pdo->prepare(
+                "SELECT COUNT(*) FROM uitgaande_mail WHERE reservering_id = ? AND mail_type = 'wijziging'"
+            );
+            $meerdereWijzigingen->execute([$id]);
+            controleerKlant('afzonderlijke wijzigingsmomenten krijgen eigen mailregistratie', (int) $meerdereWijzigingen->fetchColumn() === 2);
+            $dubbeleWijzigingGeblokkeerd = false;
+            try {
+                $wijzigMail->execute([$id, str_repeat('a', 32), 'anouk@example.com', 'Dubbel', 'Test']);
+            } catch (PDOException) {
+                $dubbeleWijzigingGeblokkeerd = true;
+            }
+            controleerKlant('unieke wijzigingssleutel blokkeert dubbele wijzigingsmail', $dubbeleWijzigingGeblokkeerd);
         }
     } finally {
         $pdo->rollBack();
