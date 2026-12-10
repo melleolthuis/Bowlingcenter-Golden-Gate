@@ -281,3 +281,7 @@ input[type="number"], select, textarea { border: 3px solid var(--zwart); border-
 .zoekbalk-invoer input:focus { outline: 3px solid var(--rood); outline-offset: 2px; }
 .zoekbalk .knop { min-height: 48px; }
 .zoekbalk-alles { background: var(--wit); color: var(--zwart); border: 3px solid var(--zwart); }
+
+/* Prijs onder de keuzes voor snackpakket en feest */
+.res-optie .keuzekaart-inhoud { flex-direction: column; align-items: center; }
+.res-optie small { display: block; font-weight: 400; }

@@ -1,6 +1,7 @@
 <?php
 // Unittests voor includes/regels.php. Starten: php tests/regels_test.php
 require __DIR__ . '/../includes/config.php';
+require __DIR__ . '/../includes/functies.php';
 require __DIR__ . '/../includes/regels.php';
 
 $gelukt = 0; $mislukt = 0;
@@ -65,6 +66,13 @@ controleer('UT-33', 'score -5 / abc is ongeldig', null, valideerScore('-5') ?? v
 controleer('UT-34', 'klant mag precies 1 uur vooraf annuleren', true, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3600));
 controleer('UT-35', 'klant mag meer dan 1 uur vooraf annuleren', true, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3601));
 controleer('UT-36', 'klant mag niet minder dan 1 uur vooraf annuleren', false, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3599));
+
+// Extra kosten (eten en drinken, partijen)
+$extra = ['datum' => '2030-01-07', 'start_uur' => 14, 'uren' => 1, 'volwassenen' => 2, 'kinderen' => 3, 'snackpakket' => 'geen', 'kinderpartij' => '', 'vrijgezellenfeest' => ''];
+controleer('UT-90', 'zonder extra opties alleen de baanhuur', 24.0, berekenTotaalPrijs($extra));
+controleer('UT-91', 'snackpakket basis per persoon: 24 + 5 x 4,50', 46.5, berekenTotaalPrijs(['snackpakket' => 'basis'] + $extra));
+controleer('UT-92', 'kinderpartij per kind: 24 + 3 x 6', 42.0, berekenTotaalPrijs(['kinderpartij' => '1'] + $extra));
+controleer('UT-93', 'vrijgezellenfeest vast bedrag: 24 + 25', 49.0, berekenTotaalPrijs(['vrijgezellenfeest' => '1'] + $extra));
 
 echo "\n$gelukt geslaagd, $mislukt mislukt\n";
 exit($mislukt === 0 ? 0 : 1);
