@@ -32,6 +32,34 @@ function berekenPrijs(string $datum, int $startUur, int $uren): float
     return $totaal;
 }
 
+/**
+ * De extra kosten als regels: omschrijving => bedrag. $g: volwassenen, kinderen, snackpakket, kinderpartij, vrijgezellenfeest.
+ * Het snackpakket (eten en drinken) is per persoon, de kinderpartij per kind, het vrijgezellenfeest een vast bedrag.
+ */
+function extraKosten(array $g): array
+{
+    $regels = [];
+    $personen = (int) ($g['volwassenen'] ?? 0) + (int) ($g['kinderen'] ?? 0);
+    $snack = $g['snackpakket'] ?? 'geen';
+    if ((SNACKPRIJZEN[$snack] ?? 0) > 0) {
+        $regels[SNACKPAKKETTEN[$snack] . ' (' . $personen . ' x ' . formatEuro(SNACKPRIJZEN[$snack]) . ')'] = $personen * SNACKPRIJZEN[$snack];
+    }
+    if (!empty($g['kinderpartij'])) {
+        $kinderen = (int) ($g['kinderen'] ?? 0);
+        $regels['Kinderpartij (' . $kinderen . ' x ' . formatEuro(KINDERPARTIJ_PER_KIND) . ')'] = $kinderen * KINDERPARTIJ_PER_KIND;
+    }
+    if (!empty($g['vrijgezellenfeest'])) {
+        $regels['Vrijgezellenfeest'] = VRIJGEZELLENFEEST_PRIJS;
+    }
+    return $regels;
+}
+
+/** Wat de klant betaalt: de baanhuur plus de extra's. */
+function berekenTotaalPrijs(array $g): float
+{
+    return berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']) + array_sum(extraKosten($g));
+}
+
 /** Magic bowlen: weekend vanaf 22:00. */
 function isMagicBowlen(string $datum, int $uur): bool
 {

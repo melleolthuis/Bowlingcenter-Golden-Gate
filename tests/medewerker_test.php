@@ -370,7 +370,7 @@ if ($pdo !== null) {
         controleer('DB-30', 'wijzigen van gasten, opties en opmerking lukt', true, $wijzig($idA, ['volwassenen' => 6, 'kinderen' => 2, 'snackpakket' => 'luxe', 'kinderpartij' => true, 'opmerking' => 'Taart mee']));
         $a = $rij($idA);
         controleer('DB-31', 'nieuwe waarden staan in de database', [6, 2, 'luxe', 1, 'Taart mee'], [(int) $a['volwassenen'], (int) $a['kinderen'], $a['snackpakket'], (int) $a['kinderpartij'], $a['opmerking']]);
-        controleer('DB-32', 'prijs blijft 2 x 24 = 48,00 (opties kosten niets)', '48.00', $a['prijs']);
+        controleer('DB-32', '2 x 24 + 8 x luxe 7,50 + 2 kinderen x 6 = 120,00', '120.00', $a['prijs']);
         controleer('DB-33', 'wijzigen naar 3 uur: prijs opnieuw berekend 72,00 en gewijzigd-tijdstip gevuld', ['72.00', true], [$wijzig($idA, ['uren' => 3]) === true ? $rij($idA)['prijs'] : null, $rij($idA)['gewijzigd'] !== null]);
         controleer('DB-34', 'wijzigen naar een tijdstip dat bezet is (baan 3 om 17:00) wordt geweigerd', ['baan'], array_keys((array) $wijzig($idA, ['start_uur' => 15, 'uren' => 3])));
         $a = $rij($idA);

@@ -68,7 +68,7 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
                 <div class="res-drie">
 <?php foreach (['geen' => 'Geen', 'basis' => 'Basis', 'luxe' => 'Luxe'] as $sleutel => $naam): ?>
                     <label class="keuzekaart res-optie"><input type="radio" name="snackpakket" value="<?= e($sleutel) ?>"<?= gekozen($w['snackpakket'], $sleutel, ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><strong><?= e($naam) ?></strong></span></label>
+                        <span class="keuzekaart-inhoud"><strong><?= e($naam) ?></strong><?php if (SNACKPRIJZEN[$sleutel] > 0): ?><small><?= e(formatEuro(SNACKPRIJZEN[$sleutel])) ?> p.p.</small><?php endif; ?></span></label>
 <?php endforeach; ?>
                 </div>
                 <?= veldFout($fouten, 'snackpakket') ?>
@@ -79,9 +79,9 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
                 <span class="label">Feest (niet verplicht)</span>
                 <div class="res-twee">
                     <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="kinderpartij" value="1"<?= gekozen($w['kinderpartij'], '1', ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><strong>Kinderpartij</strong></span></label>
+                        <span class="keuzekaart-inhoud"><strong>Kinderpartij</strong><small><?= e(formatEuro(KINDERPARTIJ_PER_KIND)) ?> per kind</small></span></label>
                     <label class="keuzekaart res-optie res-partij"><input type="checkbox" name="vrijgezellenfeest" value="1"<?= gekozen($w['vrijgezellenfeest'], '1', ' checked') ?>>
-                        <span class="keuzekaart-inhoud"><strong>Vrijgezellenfeest</strong></span></label>
+                        <span class="keuzekaart-inhoud"><strong>Vrijgezellenfeest</strong><small><?= e(formatEuro(VRIJGEZELLENFEEST_PRIJS)) ?></small></span></label>
                 </div>
                 <?= veldFout($fouten, 'feest') ?>
             </div>
