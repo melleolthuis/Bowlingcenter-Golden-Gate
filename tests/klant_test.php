@@ -220,7 +220,7 @@ if ($pdo !== null) {
                 'wijziging bewaart opties en herberekent de prijs',
                 $gewijzigd['snackpakket'] === 'luxe'
                     && $gewijzigd['opmerking'] === 'Aangepast door klant'
-                    && (float) $gewijzigd['prijs'] === berekenPrijs($invoer['datum'], 15, 1)
+                    && (float) $gewijzigd['prijs'] === berekenTotaalPrijs($invoer)
             );
 
             $annuleringDoorAnder = klantAnnuleerReservering($pdo, $id, $andereKlantId);

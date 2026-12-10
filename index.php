@@ -77,7 +77,8 @@ $tarieven = [
 <?php endforeach; ?>
                 </tbody>
             </table>
-            <p class="kaart-klein">Extra: snackpakket basis of luxe.</p>
+            <p class="kaart-klein">Extra: snackpakket basis <?= e(formatEuro(SNACKPRIJZEN['basis'])) ?> of luxe <?= e(formatEuro(SNACKPRIJZEN['luxe'])) ?> per persoon,
+               kinderpartij <?= e(formatEuro(KINDERPARTIJ_PER_KIND)) ?> per kind, vrijgezellenfeest <?= e(formatEuro(VRIJGEZELLENFEEST_PRIJS)) ?>.</p>
             <h3>Openingstijden</h3>
             <p>Ma t/m do: <?= formatTijd(OPEN_UUR) ?> - <?= formatTijd(SLUIT_DOORWEEKS) ?><br>
                Vr t/m zo: <?= formatTijd(OPEN_UUR) ?> - <?= SLUIT_WEEKEND ?>:00</p>

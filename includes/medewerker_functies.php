@@ -511,7 +511,7 @@ function medewerkerMaakReservering(PDO $pdo, array $g): int
         $baan = $vrij[0];
 
         // 4. Opslaan. De prijs rekent de server zelf uit, nooit uit het formulier.
-        $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
+        $prijs = berekenTotaalPrijs($g);
         $stmt = $pdo->prepare(
             "INSERT INTO reserveringen (klant_id, gast_naam, gast_email, gast_telefoon, baan_id, datum, start_uur, uren,
                  volwassenen, kinderen, snackpakket, kinderpartij, vrijgezellenfeest, opmerking, prijs, status, gemaakt_door)
@@ -758,7 +758,7 @@ function medewerkerWijzigReservering(PDO $pdo, int $id, array $g, ?int $klantId 
         }
 
         // 4. Opslaan. De prijs rekent de server opnieuw uit (het tijdslot kan veranderd zijn).
-        $prijs = berekenPrijs($g['datum'], (int) $g['start_uur'], (int) $g['uren']);
+        $prijs = berekenTotaalPrijs($g);
         $sql = "UPDATE reserveringen SET gast_naam = ?, gast_email = ?, gast_telefoon = ?, baan_id = ?, datum = ?, start_uur = ?, uren = ?,
                 volwassenen = ?, kinderen = ?, snackpakket = ?, kinderpartij = ?, vrijgezellenfeest = ?, opmerking = ?, prijs = ?
                 WHERE id = ? AND status = 'actief'";

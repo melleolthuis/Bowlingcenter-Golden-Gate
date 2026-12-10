@@ -176,8 +176,8 @@ function klantWijzigReserveringControleren(
         'kinderpartij' => ($invoer['kinderpartij'] ?? '') === '1',
         'vrijgezellenfeest' => ($invoer['vrijgezellenfeest'] ?? '') === '1',
         'opmerking' => (string) ($invoer['opmerking'] ?? ''),
-        'prijs' => berekenPrijs((string) $invoer['datum'], (int) $invoer['start_uur'], (int) $invoer['uren']),
     ]);
+    $nieuw['prijs'] = berekenTotaalPrijs($nieuw);   // baanhuur plus snackpakket en partijen
 
     return ['fouten' => [], 'huidig' => $huidig, 'nieuw' => $nieuw];
 }
