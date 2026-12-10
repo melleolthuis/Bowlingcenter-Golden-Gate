@@ -24,7 +24,8 @@ const MAX_KINDEREN        = 4;
 const MIN_UREN            = 1;
 const MAX_UREN            = 4;
 const MAANDEN_VOORUIT     = 6;
-const MIN_UREN_VOORAF_KLANT = 24; // klant mag tot 24 uur van tevoren wijzigen/annuleren
+const MIN_UREN_VOORAF_KLANT = 1; // klant mag tot 1 uur van tevoren wijzigen
+const MIN_UREN_VOORAF_KLANT_ANNULEREN = 1; // klant mag tot 1 uur van tevoren annuleren
 
 // Accounts en beveiliging
 const MIN_NAAM_LENGTE       = 2;

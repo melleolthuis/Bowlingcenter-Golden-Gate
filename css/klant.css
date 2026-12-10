@@ -36,15 +36,422 @@
     margin: 0;
 }
 
-.klant-reservering-formulier,
-.klant-annuleer-vraag {
+.klant-reservering-beheer {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    margin-top: .75rem;
+}
+
+.klant-reservering-termijn {
+    margin: .65rem 0 0;
+}
+
+.klant-reservering-formulier {
     padding: 1rem;
     margin-bottom: 1.5rem;
+}
+
+dialog.klant-modal {
+    position: fixed;
+    inset: 0;
+    width: min(520px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    height: auto;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    margin: auto;
+    padding: 24px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: var(--zwart);
+    box-shadow: 0 16px 48px rgb(0 0 0 / 32%);
+    animation: klant-modal-in 180ms ease-out both;
+}
+
+dialog.klant-modal.is-closing {
+    animation: klant-modal-uit 160ms ease-in both;
+    pointer-events: none;
+}
+
+dialog.klant-modal::backdrop {
+    background: rgb(15 15 15 / 68%);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    animation: klant-modal-overlay-in 180ms ease-out both;
+}
+
+dialog.klant-modal.is-closing::backdrop {
+    animation: klant-modal-overlay-uit 160ms ease-in both;
+}
+
+.klant-modal h2 {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--rood);
+    font: 700 1.3rem/1.2 Arial, Helvetica, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    text-align: center;
+}
+
+.klant-modal-kop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 4px 24px 0;
+    text-align: center;
+}
+
+.klant-modal-kalender {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--geel);
+    color: var(--zwart);
+}
+
+.klant-modal-intro {
+    margin: 0 0 12px;
+    text-align: center;
+}
+
+.klant-modal-sluit-form {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+}
+
+.klant-modal-sluit {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    place-items: center;
+    padding: 5px;
+    border: 1px solid var(--grijs-midden);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--zwart);
+    cursor: pointer;
+}
+
+.klant-modal-sluit:hover,
+.klant-modal-sluit:focus-visible {
+    background: var(--grijs);
+}
+
+.klant-modal-icoon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    flex: 0 0 20px;
+    color: currentColor;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.klant-modal-reservering {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 9px 14px;
+    border: 1px solid var(--grijs-midden);
+    border-radius: 10px;
+    background: var(--wit);
+}
+
+.klant-modal-reservering div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--grijs-midden);
+}
+
+.klant-modal-reservering div:last-child {
+    border-bottom: 0;
+}
+
+.klant-modal-reservering dt {
+    flex: 0 0 42%;
+    color: var(--grijs-donker);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.klant-modal-reservering dd {
+    margin: 0;
+    font-size: .9rem;
+    text-align: right;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.klant-modal-status {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    background: #e2f2e7;
+    color: #155d2d;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.klant-modal-deadline {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--geel-licht);
+    font-size: .9rem;
+    line-height: 1.35;
+}
+
+.klant-modal-deadline .klant-modal-icoon {
+    margin-top: 1px;
+    color: var(--rood-donker);
+}
+
+.klant-modal-acties {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.klant-modal-acties > form {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+}
+
+.klant-modal-knop {
+    display: flex;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    max-height: 50px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    box-shadow: none;
+    font: 700 15px/1.2 Arial, Helvetica, sans-serif;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    text-transform: none;
+    white-space: normal;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+}
+
+.klant-modal-knop-wijzigen {
+    border-color: var(--geel);
+    background: var(--geel);
+    color: var(--zwart);
+}
+
+.klant-modal-knop-wijzigen:hover {
+    border-color: #ffb800;
+    background: #ffb800;
+    color: var(--zwart);
+}
+
+.klant-modal-knop-annuleren {
+    border-color: var(--rood);
+    background: var(--rood);
+    color: var(--wit);
+}
+
+.klant-modal-knop-annuleren:hover {
+    border-color: var(--rood-donker);
+    background: var(--rood-donker);
+    color: var(--wit);
+}
+
+.klant-modal-knop-neutraal {
+    border-color: var(--grijs-midden);
+    background: var(--wit);
+    color: var(--zwart);
+}
+
+.klant-modal-knop-neutraal:hover {
+    border-color: var(--grijs-donker);
+    background: var(--grijs);
+    color: var(--zwart);
+}
+
+.klant-modal-knop:focus-visible,
+.klant-modal-sluit:focus-visible {
+    outline: 3px solid var(--geel);
+    outline-offset: 2px;
+}
+
+.klant-modal [hidden] {
+    display: none !important;
+}
+
+.klant-eerdere-bezoeken,
+.klant-annuleringen {
+    margin-top: 1.5rem;
+}
+
+.klant-aanwezigheid-uitleg {
+    color: var(--grijs-donker);
+    font-size: .9rem;
+}
+
+.klant-annuleringen summary {
+    padding: .7rem 0;
+    color: var(--rood-donker);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.klant-annuleringen-lijst {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--grijs-midden);
+}
+
+.klant-annulering-regel {
+    display: grid;
+    grid-template-columns: minmax(7rem, 1fr) minmax(10rem, 2fr) minmax(10rem, 1.5fr);
+    gap: .4rem 1rem;
+    padding: .65rem .25rem;
+    border-bottom: 1px solid var(--grijs-midden);
+    font-size: .9rem;
+}
+
+.klant-wijzig-preview {
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+}
+
+.klant-wijzig-preview-rij {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+    gap: .3rem 1rem;
+    padding: .55rem 0;
+    border-bottom: 1px solid var(--grijs-midden);
+}
+
+.klant-wijzig-preview-rij dt {
+    font-weight: 700;
+}
+
+.klant-wijzig-preview-rij dd {
+    display: grid;
+    gap: .2rem;
+    margin: 0;
+}
+
+.klant-wijzig-preview-oud {
+    color: var(--grijs-donker);
+    text-decoration: line-through;
+}
+
+.klant-wijzig-preview-formulieren {
+    display: grid;
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.klant-wijzig-preview-formulieren form {
+    margin: 0;
+}
+
+.klant-wijzig-preview-formulieren .knop {
+    width: 100%;
+}
+
+html.klant-modal-open {
+    overflow: hidden;
+}
+
+@keyframes klant-modal-in {
+    from { opacity: 0; transform: translateY(.5rem) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes klant-modal-uit {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(.35rem) scale(.98); }
+}
+
+@keyframes klant-modal-overlay-in {
+    from { background-color: rgb(15 15 15 / 0%); }
+    to { background-color: rgb(15 15 15 / 68%); }
+}
+
+@keyframes klant-modal-overlay-uit {
+    from { background-color: rgb(15 15 15 / 68%); }
+    to { background-color: rgb(15 15 15 / 0%); }
 }
 
 @media (min-width: 700px) {
     .klant-reserveringen {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .klant-annulering-regel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .klant-wijzig-preview-rij {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .15rem;
+    }
+}
+
+@media (max-width: 420px) {
+    dialog.klant-modal {
+        padding: 18px;
+    }
+
+    .klant-modal-reservering {
+        padding: 8px 10px;
+    }
+
+    .klant-modal-reservering dt {
+        flex-basis: 38%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog.klant-modal,
+    dialog.klant-modal::backdrop,
+    dialog.klant-modal.is-closing,
+    dialog.klant-modal.is-closing::backdrop {
+        animation-duration: 1ms;
     }
 }
 
