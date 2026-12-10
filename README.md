@@ -4,16 +4,27 @@ Oefenexamen (groepsproject). PHP 8 + PDO + MariaDB/MySQL, zonder framework. De w
 
 ## Starten
 1. Start Apache en MySQL in XAMPP. Importeer `bowling.sql` alleen voor een lege/testdatabase; dit bestand verwijdert en maakt de database opnieuw.
-2. Voer voor een bestaande database `migraties/001_uitgaande_mail.sql` één keer uit via phpMyAdmin. Deze migratie voegt verzendstatussen en de reserveringskoppeling aan `uitgaande_mail` toe.
+2. Controleer bij een bestaande database of de kolommen uit `migraties/001_uitgaande_mail.sql` al aanwezig zijn. Voer de migratie alleen uit als die ontbreekt; voer haar niet opnieuw uit.
 3. Voer in de projectmap `composer install` uit. De lokale databaseverbinding staat in `includes/db.php`.
 4. Open de map onder `htdocs` via `http://localhost/<projectmap>/`.
-5. Tests: `php tests/regels_test.php`, `php tests/auth_test.php`, `php tests/medewerker_test.php` en `php tests/klant_test.php`. De laatste twee hebben ook database-tests die alleen draaien als MySQL bereikbaar is.
+5. Gebruik voor tests de PHP-versie die bij XAMPP hoort, zodat database-tests niet stilletjes worden overgeslagen door een PHP-installatie zonder MySQL-driver:
+   - macOS: `/Applications/XAMPP/xamppfiles/bin/php tests/klant_test.php` (en vervang de bestandsnaam voor `auth_test.php`, `regels_test.php`, `medewerker_test.php` of `games_test.php`).
+   - Windows: `C:\xampp\php\php.exe tests\klant_test.php` (en vervang de bestandsnaam voor een andere test).
 
-## E-mail lokaal testen
-1. Zet Gmail SMTP in `includes/mail_config.local.php`: `smtp.gmail.com`, poort `587`, versleuteling `tls`, je Gmail-adres als gebruikersnaam en afzender en een Google App Password als wachtwoord.
-2. Dit lokale bestand wordt door Git genegeerd. Gebruik geen normaal Gmail-wachtwoord en commit of push het app-wachtwoord nooit.
-3. Zorg dat `vendor/autoload.php` bestaat (`composer install` als dat niet zo is) en dat de bestaande database de velden uit `migraties/001_uitgaande_mail.sql` heeft. Importeer `bowling.sql` niet opnieuw.
-4. Maak een testreservering met een account waarvan je de mailbox kunt controleren. De reservering wordt opgeslagen voordat PHPMailer Gmail benadert; bij een mailfout blijft de reservering bestaan en krijgt de outbox status `mislukt`.
+## E-mail lokaal instellen (iedere teamgenoot)
+
+Iedere computer heeft een eigen lokaal configuratiebestand. De algemene Gmail SMTP-instellingen staan al in het voorbeeld; alleen het gezamenlijke Gmail-adres en het Google App Password moeten lokaal worden ingevuld.
+
+1. Start vanuit de projectmap en maak een kopie:
+   - macOS/Linux: `cp includes/mail_config.example.php includes/mail_config.local.php`
+   - Windows PowerShell: `Copy-Item includes/mail_config.example.php includes/mail_config.local.php`
+2. Open `includes/mail_config.local.php` en vul alleen `username` (het gezamenlijke Gmail-adres) en `password` (het Google App Password) in. `from_email` mag leeg blijven; die gebruikt automatisch hetzelfde adres als `username`.
+3. Gebruik voor alle drie de studenten hetzelfde Gmail-account en deel het App Password alleen via een afgesproken veilige wachtwoordmanager of ander privé kanaal. Gebruik nooit het gewone Gmail-wachtwoord.
+4. `includes/mail_config.local.php` staat in `.gitignore` en wordt niet naar GitHub gepusht. Controleer dit eventueel met `git check-ignore -v includes/mail_config.local.php`. Voeg het bestand nooit geforceerd toe aan Git.
+5. Voer `composer install` uit als `vendor/autoload.php` ontbreekt. Controleer bij een bestaande database of de velden uit `migraties/001_uitgaande_mail.sql` aanwezig zijn; voer alleen een ontbrekende migratie uit. Importeer `bowling.sql` niet opnieuw in een bestaande database.
+6. Plaats een testreservering met een account waarvan je de mailbox zelf kunt controleren. Controleer ook de spammap en de status in `uitgaande_mail`. Een reservering blijft opgeslagen als e-mail versturen mislukt. De website meldt wanneer de lokale SMTP-configuratie ontbreekt.
+
+Voeg nooit Gmail-adressen met wachtwoorden toe aan README, issues, commits of pull requests. Als een App Password per ongeluk openbaar is gedeeld, trek het in bij Google en maak een nieuw App Password aan.
 
 ## Testaccounts
 | Rol | E-mail | Wachtwoord |

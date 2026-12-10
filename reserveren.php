@@ -10,7 +10,9 @@ require_once __DIR__ . '/includes/klant_functies.php';
 $paginaTitel = 'Baan reserveren';
 $extraCss = ['css/medewerker.css', 'css/klant.css'];
 $extraJs = ['js/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
+$mailConfiguratieBericht = mailConfiguratieMelding(mailInstellingen());
 $mailStatus = null;
+$mailFoutmelding = null;
 $mailStatusBekend = false;
 
 $banen = medewerkerAlleBanen($pdo);
@@ -24,10 +26,11 @@ if (getWaarde('klaar') !== '') {
     if ($r !== null && (int) $r['klant_id'] === (int) $gebruiker['id']) {
         $klaar = $r;
         try {
-            $stmt = $pdo->prepare('SELECT status FROM uitgaande_mail WHERE reservering_id = ?');
+            $stmt = $pdo->prepare('SELECT status, foutmelding FROM uitgaande_mail WHERE reservering_id = ?');
             $stmt->execute([(int) $r['id']]);
-            $status = $stmt->fetchColumn();
-            $mailStatus = is_string($status) ? $status : null;
+            $mail = $stmt->fetch();
+            $mailStatus = is_array($mail) ? $mail['status'] : null;
+            $mailFoutmelding = is_array($mail) && is_string($mail['foutmelding']) ? $mail['foutmelding'] : null;
             $mailStatusBekend = true;
         } catch (PDOException) {
             error_log('E-mailstatus van reservering kon niet worden opgehaald.');
@@ -100,7 +103,7 @@ require __DIR__ . '/includes/header.php';
     <?php if ($mailStatus === 'verzonden'): ?>
         <p class="melding melding-succes" role="status">De bevestiging is per e-mail verzonden.</p>
     <?php elseif ($mailStatus === 'mislukt'): ?>
-        <p class="melding melding-waarschuwing" role="status">Je reservering is opgeslagen, maar de bevestigingsmail kon niet worden verzonden. Neem contact met ons op als je vragen hebt.</p>
+        <p class="melding melding-waarschuwing" role="status">Je reservering is opgeslagen, maar de bevestigingsmail kon niet worden verzonden. <?= e(($mailFoutmelding !== null && $mailFoutmelding !== '') ? $mailFoutmelding : ($mailConfiguratieBericht ?? 'Controleer de mailinstellingen of probeer het later opnieuw.')) ?></p>
     <?php elseif ($mailStatus === 'verzenden' || $mailStatus === 'opgeslagen'): ?>
         <p class="melding melding-info" role="status">De reservering is opgeslagen. De e-mailstatus is nog niet definitief.</p>
     <?php elseif (!$mailStatusBekend): ?>
@@ -123,6 +126,7 @@ require __DIR__ . '/includes/header.php';
     </p>
 <?php else: ?>
     <h1>Baan reserveren</h1>
+<?php if ($mailConfiguratieBericht !== null) { echo meldingHtml('waarschuwing', $mailConfiguratieBericht); } ?>
 <?php if ($fouten) { echo meldingHtml('fout', 'Er klopt iets niet. Kijk bij de rode meldingen hieronder.'); } ?>
 
     <form class="formulier nieuwe-reservering" method="post" action="reserveren.php" novalidate>
