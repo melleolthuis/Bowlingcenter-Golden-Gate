@@ -184,6 +184,17 @@ controleer('MW-83', 'HTML-mail bevat bevestiging, logo, details en escaped naam'
         str_contains($mailHtml, 'Aantal bowlingbanen'),
         str_contains($mailHtml, '&lt;Piet&gt;'),
     ]);
+$mailConfig = [
+    'host' => 'smtp.gmail.com', 'port' => 587, 'username' => '', 'password' => '',
+    'encryption' => 'tls', 'from_email' => '', 'from_name' => 'Bowlingcenter Golden Gate',
+];
+controleer('MW-84', 'ontbrekende Gmail-gegevens geven een duidelijke melding', true,
+    str_contains(mailConfiguratieMelding($mailConfig) ?? '', 'Gmail SMTP is niet ingesteld'));
+$geldigeMailConfig = array_replace($mailConfig, [
+    'username' => 'team@example.com', 'password' => 'dummy-test-app-password', 'from_email' => 'team@example.com',
+]);
+controleer('MW-85', 'vooringestelde Gmail SMTP-waarden zijn geldig met lokaal account', null,
+    mailConfiguratieMelding($geldigeMailConfig));
 
 // --- Reserveringen bekijken, wijzigen en annuleren (pure functies) ---
 // $nu = maandag 2030-01-07 12:00

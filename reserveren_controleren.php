@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/klant_functies.php';
 $paginaTitel = 'Reservering controleren';
 $extraCss = ['css/medewerker.css', 'css/klant.css'];
 $klantId = (int) $gebruiker['id'];
+$mailConfiguratieBericht = mailConfiguratieMelding(mailInstellingen());
 
 if (isPost()) {
     controleerCsrf();
@@ -71,6 +72,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina controle-pagina">
     <h1>Controleer je reservering</h1>
+<?php if ($mailConfiguratieBericht !== null) { echo meldingHtml('waarschuwing', $mailConfiguratieBericht . ' De reservering kan nog steeds worden geplaatst.'); } ?>
 <?php if ((int) $w['kinderen'] > 0) { echo meldingHtml('waarschuwing', 'Er spelen kinderen mee: we zetten jullie zo mogelijk op een baan met hekjes.'); } ?>
     <section class="samenvatting res-samenvatting" aria-label="Samenvatting van je reservering">
         <p class="samenvatting-regel"><span>Dag</span> <strong><?= e(dagNaam($w['datum'])) ?> <?= e(formatDatum($w['datum'])) ?></strong></p>
