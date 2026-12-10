@@ -54,13 +54,17 @@ controleer('UT-26', '18-19 en 14-18 botsen niet', false, tijdenOverlappen(18, 1,
 // Magic bowlen en wijzigingstermijn
 controleer('UT-27', 'zaterdag 21-23 heeft magic bowlen', true, heeftMagicBowlen($za, 21, 2));
 controleer('UT-28', 'maandag 21-22 geen magic bowlen', false, heeftMagicBowlen($ma, 21, 1));
-controleer('UT-29', 'klant mag wijzigen > 24 uur vooraf', true, klantMagWijzigen('2030-01-07', 14, $nu));
-controleer('UT-30', 'klant mag niet wijzigen < 24 uur vooraf', false, klantMagWijzigen('2029-12-21', 10, $nu));
-
+$startReservering = '2030-01-08 14:00:00';
+controleer('UT-29', 'klant mag wijzigen meer dan 1 uur vooraf', true, klantMagWijzigen('2030-01-07', 14, $nu));
+controleer('UT-30', 'klant mag precies 1 uur vooraf wijzigen', true, klantMagWijzigen('2030-01-08', 14, strtotime($startReservering) - 3600));
+controleer('UT-37', 'klant mag niet binnen 1 uur wijzigen', false, klantMagWijzigen('2030-01-08', 14, strtotime($startReservering) - 3599));
 // Score
 controleer('UT-31', 'score 300 is geldig', 300, valideerScore('300'));
 controleer('UT-32', 'score 301 is ongeldig', null, valideerScore('301'));
 controleer('UT-33', 'score -5 / abc is ongeldig', null, valideerScore('-5') ?? valideerScore('abc'));
+controleer('UT-34', 'klant mag precies 1 uur vooraf annuleren', true, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3600));
+controleer('UT-35', 'klant mag meer dan 1 uur vooraf annuleren', true, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3601));
+controleer('UT-36', 'klant mag niet minder dan 1 uur vooraf annuleren', false, klantMagAnnuleren('2030-01-08', 14, strtotime($startReservering) - 3599));
 
 echo "\n$gelukt geslaagd, $mislukt mislukt\n";
 exit($mislukt === 0 ? 0 : 1);

@@ -26,7 +26,7 @@ if (getWaarde('klaar') !== '') {
     if ($r !== null && (int) $r['klant_id'] === (int) $gebruiker['id']) {
         $klaar = $r;
         try {
-            $stmt = $pdo->prepare('SELECT status, foutmelding FROM uitgaande_mail WHERE reservering_id = ?');
+            $stmt = $pdo->prepare("SELECT status, foutmelding FROM uitgaande_mail WHERE reservering_id = ? AND mail_type = 'bevestiging'");
             $stmt->execute([(int) $r['id']]);
             $mail = $stmt->fetch();
             $mailStatus = is_array($mail) ? $mail['status'] : null;
