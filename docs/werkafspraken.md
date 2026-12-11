@@ -2,8 +2,8 @@
 
 ## Mapstructuur
 - Hoofdmap: alle pagina's (`index.php`, `reserveren.php`, ...). Elke pagina begint met `require __DIR__ . '/includes/start.php';`.
-- `includes/`: gedeelde code (`config.php`, `regels.php`, `functies.php`, `auth.php`, `db.php`, `menu.php`, `header.php`, `footer.php`) en één eigen bestand per deel (`klant_functies.php`, `games_functies.php`, `medewerker_functies.php`).
-- `css/style.css` is gedeeld (herbruikbare klassen); eigen stijl komt in `css/klant.css`, `css/games.css` of `css/medewerker.css` (laden met `$extraCss = [...]` vóór de header). Eigen JS in `js/<deel>.js` (laden met `$extraJs = [...]` vóór de footer).
+- `includes/`: gedeelde code (`config.php`, `regels.php`, `functies.php`, `auth.php`, `db.php`, `menu.php`, `header.php`, `footer.php`) en één eigen bestand per deel (`klant_functies.php`, `games_functies.php`); het medewerkerdeel staat in de map `melle/`.
+- `css/style.css` is gedeeld (herbruikbare klassen); eigen stijl komt in `css/klant.css`, `css/games.css` of `melle/medewerker.css` (laden met `$extraCss = [...]` vóór de header). Eigen JS in `js/<deel>.js` (laden met `$extraJs = [...]` vóór de footer).
 - `migraties/`: database-wijzigingen. `tests/`: unittests. `docs/`: documentatie.
 - Geen `style="..."` of inline `<script>`: de Content-Security-Policy blokkeert dat.
 
@@ -13,7 +13,7 @@
 | Basis (klaar) | gezamenlijk | `index.php`, `contact.php`, `privacy.php`, `cookies.php`, `registreren.php`, `inloggen.php`, `uitloggen.php`, `mijn_account.php`, `403.php`, `404.php`, `contactberichten.php`, `includes/*` (behalve de eigen `*_functies.php`), `css/style.css`, `js/menu.js`, `js/cookies.js` |
 | Klant (eisen 1-5) | student A | `reserveren.php`, `mijn_reserveringen.php`, `includes/klant_functies.php`, `css/klant.css` |
 | Games (eisen 6-10) | student B | `games.php`, `includes/games_functies.php`, `css/games.css` |
-| Medewerker (eisen 11-15) | student C | `bezetting.php`, `reserveringen.php`, `reservering_nieuw.php`, `includes/medewerker_functies.php`, `css/medewerker.css` |
+| Medewerker (eisen 11-15) | student C | `bezetting.php`, `reserveringen.php`, `reservering_nieuw.php`, `melle/` (functies, formulier, CSS, JS en test) |
 
 Alleen `includes/menu.php` bewerken meerdere mensen: voeg één regel toe in het blok van je eigen deel (blokken staan los van elkaar, dus weinig conflicten). Een wijziging in een gedeeld bestand (`style.css`, `functies.php`, `config.php`, `regels.php`) bespreek je eerst in de groep en doe je in een kleine, aparte commit. Nieuwe tarieven of limieten horen in `config.php`, nooit hardgecodeerd in een pagina.
 

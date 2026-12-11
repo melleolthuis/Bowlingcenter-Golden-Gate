@@ -2,7 +2,7 @@
 // Alleen voor php -S:  php -S 127.0.0.1:8092 -t . router.php
 // Geeft een nette 404 en blokkeert mappen en bestanden die niet publiek horen te zijn (Apache doet dit via .htaccess).
 $pad = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
-if (preg_match('#^/(includes|tests|docs|migraties|\.beads|\.git)(/|$)|\.(sql|md|json|jsonl)$|router\.php$#', $pad)) {
+if (preg_match('#^/(includes|tests|docs|migraties|\.beads|\.git)(/|$)|^/melle/.*\.php$|\.(sql|md|json|jsonl)$|router\.php$#', $pad)) {
     require __DIR__ . '/403.php';
     return true;
 }

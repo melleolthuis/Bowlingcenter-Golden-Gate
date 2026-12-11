@@ -3,10 +3,10 @@
 // (door reserveren.php al gevalideerd); hier wordt alles opnieuw gecontroleerd en de prijs en baan door de server bepaald.
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'klant');
-require_once __DIR__ . '/includes/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_functies.php';
 require_once __DIR__ . '/includes/klant_functies.php';
 $paginaTitel = 'Reservering controleren';
-$extraCss = ['css/medewerker.css', 'css/klant.css'];
+$extraCss = ['melle/medewerker.css', 'css/klant.css'];
 $klantId = (int) $gebruiker['id'];
 $mailConfiguratieBericht = mailConfiguratieMelding(mailInstellingen());
 

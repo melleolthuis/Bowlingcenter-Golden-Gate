@@ -1,18 +1,10 @@
 <?php
-// Gedeeld formulierdeel "Wanneer en waar" (datum, tijd, baan, gasten, opties, opmerking).
-// Gebruikt door reservering_nieuw.php en door het wijzigformulier in reserveringen.php, zodat de velden maar op een plek staan.
 
-/** Is dit de gekozen waarde? Geeft het attribuut voor een select of radio. */
 function gekozen($waarde, $keuze, string $attribuut = ' selected'): string
 {
     return (string) $waarde === (string) $keuze ? $attribuut : '';
 }
 
-/**
- * Toont de velden. $w = de ingevulde waarden, $fouten = foutmeldingen per veld, $banen = alle banen.
- * $nieuw = true bij een nieuwe reservering: dan kan de baan "automatisch" zijn en is er een hekjes-keuze.
- * $kiesBaan = false (klant): geen baankeuze, het systeem kiest een vrije baan.
- */
 function toonReserveringVelden(array $w, array $fouten, array $banen, bool $nieuw, bool $kiesBaan = true): void
 {
 ?>
@@ -62,7 +54,6 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
 ?>
             </div>
 
-            <!-- Snackpakket: drie keuzes naast elkaar -->
             <div class="veld<?= isset($fouten['snackpakket']) ? ' veld-met-fout' : '' ?>">
                 <span class="label">Snackpakket</span>
                 <div class="res-drie">
@@ -74,7 +65,6 @@ toonVeld('kinderen', 'Kinderen', 'number', $w['kinderen'], $fouten, 'min="0" max
                 <?= veldFout($fouten, 'snackpakket') ?>
             </div>
 
-            <!-- Partijen: twee keuzekaarten naast elkaar, beide aan te vinken -->
             <div class="veld">
                 <span class="label">Feest (niet verplicht)</span>
                 <div class="res-twee">

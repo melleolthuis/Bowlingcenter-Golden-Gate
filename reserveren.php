@@ -1,15 +1,15 @@
 <?php
 // DEEL: Klant. Nieuwe reservering door de klant zelf (ingelogd). Gebruikt de gedeelde reserveerregels en functies
-// uit includes/medewerker_functies.php en het formulierdeel uit includes/medewerker_reservering_formulier.php.
+// uit melle/medewerker_functies.php en het formulierdeel uit melle/medewerker_reservering_formulier.php.
 // Verschil met de medewerker: het account is de ingelogde klant, geen baankeuze, geen gast-velden.
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'klant');
-require_once __DIR__ . '/includes/medewerker_functies.php';
-require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';
+require_once __DIR__ . '/melle/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_reservering_formulier.php';
 require_once __DIR__ . '/includes/klant_functies.php';
 $paginaTitel = 'Baan reserveren';
-$extraCss = ['css/medewerker.css', 'css/klant.css'];
-$extraJs = ['js/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
+$extraCss = ['melle/medewerker.css', 'css/klant.css'];
+$extraJs = ['melle/medewerker_reservering.js'];   // alleen voor "kinderpartij of vrijgezellenfeest, niet allebei"
 $mailConfiguratieBericht = mailConfiguratieMelding(mailInstellingen());
 $mailStatus = null;
 $mailFoutmelding = null;

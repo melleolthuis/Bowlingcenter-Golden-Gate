@@ -436,7 +436,7 @@ function klantValideerConcept(PDO $pdo, int $klantId, array $w): array
     return $fouten;
 }
 
-/** Bewaar een gevalideerd concept voor de controlepagina (gedeelde sessiehelpers in medewerker_functies.php). */
+/** Bewaar een gevalideerd concept voor de controlepagina (gedeelde sessiehelpers in melle/medewerker_functies.php). */
 function klantBewaarConcept(int $klantId, array $w): void
 {
     medewerkerBewaarSessieConcept('klant_concept', $klantId, klantConceptWaarden($w));
