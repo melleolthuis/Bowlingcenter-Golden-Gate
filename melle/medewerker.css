@@ -1,9 +1,5 @@
-/* Eigen stijl van het deel "medewerker": bezetting.php en reservering_nieuw.php. */
-
-/* Kleur voor bezet/gereserveerd: groen. Wit op #1b6b34 = 6,56:1 (WCAG AA vraagt 4,5:1); hover #14532d = 9,11:1 */
 :root { --bezet: #1b6b34; --bezet-donker: #14532d; }
 
-/* ---------- Datumkiezer ---------- */
 .bezetting-datum { margin-bottom: 1rem; }
 .bezetting-dag { font-size: 1.35rem; font-weight: bold; text-transform: capitalize; margin-bottom: .5rem; }
 .bezetting-knoppen { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: 1rem; }
@@ -11,26 +7,21 @@
 .bezetting-datumformulier { display: flex; align-items: flex-end; gap: .75rem; max-width: 420px; }
 .bezetting-datumformulier .veld { flex: 1; }
 
-/* ---------- Samenvatting ---------- */
 .bezetting-samenvatting { margin-bottom: 1.5rem; }
 .bezetting-samenvatting .samenvatting-regel:first-child { color: var(--geel); font-size: 1.35rem; }
 
-/* ---------- Rooster ---------- */
-/* De wrapper scrolt zijwaarts; de pagina zelf wordt niet breder (.tabel-wrap staat in style.css) */
 .bezetting-wrap { border: 1px solid var(--grijs-midden); border-radius: var(--straal-klein); background: var(--wit); }
 .bezetting-tabel { border-collapse: separate; border-spacing: 0; width: 100%; }
 .bezetting-tabel th, .bezetting-tabel td { padding: 0; border-bottom: 1px solid var(--grijs-midden); border-right: 1px solid var(--grijs-midden); text-align: center; vertical-align: middle; }
 .bezetting-tabel thead th { background: var(--grijs); font-size: .8rem; padding: .4rem .25rem; min-width: 4.75rem; white-space: nowrap; }
 .bezetting-tabel tbody tr:last-child th, .bezetting-tabel tbody tr:last-child td { border-bottom: 0; }
 
-/* Eerste kolom blijft staan bij zijwaarts scrollen */
 .bezetting-baankop { position: sticky; left: 0; z-index: 1; min-width: 4.5rem; background: var(--grijs); text-align: left; padding: .25rem .5rem; font-weight: bold; box-shadow: 2px 0 0 var(--grijs-midden); }
 .bezetting-tabel thead .bezetting-baankop { z-index: 2; }
 .bezetting-hekjes, .bezetting-magic { display: block; font-size: .7rem; font-weight: bold; color: var(--grijs-donker); text-transform: none; }
 .bezetting-hekjes::before { content: "* "; }
 .bezetting-magic { color: var(--rood-donker); }
 
-/* Bezette cel: groen met tekst; vrije cel: wit met tekst "Vrij" (kleur is niet de enige aanwijzing) */
 .bezetting-bezet { background: var(--bezet); }
 .bezetting-bezet a { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: .3rem .4rem; color: var(--wit); text-decoration: none; font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; }
 .bezetting-bezet a:hover { background: var(--bezet-donker); color: var(--wit); }
@@ -41,7 +32,6 @@
 .bezetting-vrij a:hover { background: var(--geel-licht); }
 .bezetting-voorbij { background: var(--grijs); }
 
-/* ---------- Knop Nieuwe reservering ---------- */
 .bezetting-nieuw { margin: 1.5rem 0; }
 .bezetting-nieuw .knop { width: 100%; min-height: 48px; font-size: 1.05rem; }
 
@@ -51,10 +41,8 @@
     .bezetting-nieuw .knop { width: auto; }
 }
 
-/* .pagina in style.css zet padding links/rechts op 0; hier houden we 1rem rand op smalle schermen */
 .container.pagina { padding-left: 1rem; padding-right: 1rem; }
 
-/* ---------- Nieuwe reservering (reservering_nieuw.php) ---------- */
 .nieuwe-reservering { max-width: 640px; }
 .res-deel { border: 1px solid var(--grijs-midden); border-radius: var(--straal); background: var(--wit); padding: 1rem; margin: 0; min-width: 0; display: grid; gap: 1rem; }
 .res-deel legend { font-weight: bold; font-size: 1.1rem; padding: 0 .4rem; }
@@ -66,10 +54,8 @@
 .res-samenvatting .samenvatting-regel strong { text-align: right; overflow-wrap: anywhere; }
 .res-magic { color: var(--geel); font-weight: bold; margin: .5rem 0 0; }
 
-/* Het blok van de niet-gekozen soort klant is verborgen (het hidden-attribuut moet winnen van display: grid) */
 .res-blok[hidden] { display: none; }
 
-/* Opties bij een reservering: snackpakket (3 naast elkaar) en feest (2 naast elkaar) als mooie keuzekaarten */
 .res-drie { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
 .res-optie .keuzekaart-inhoud {
     flex-direction: column; justify-content: center; align-items: center; text-align: center;
@@ -86,7 +72,6 @@
 .res-optie input:not(:checked) + .keuzekaart-inhoud:hover { border-color: var(--rood); background: var(--geel-licht); }
 @media (max-width: 380px) { .res-partij .keuzekaart-inhoud { padding-inline: .4rem; } .res-optie small { font-size: .8rem; } }
 
-/* ---------- Reserveringen: lijst, detail, wijzigen, annuleren (reserveringen.php) ---------- */
 .rl-filter { max-width: 640px; margin-bottom: 1rem; }
 .rl-aantal { font-weight: bold; }
 .rl-lijst { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .75rem; }

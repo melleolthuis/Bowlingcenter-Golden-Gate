@@ -1,34 +1,51 @@
 <?php
-// Nieuwe reservering namens een klant (medewerker en beheerder), eis 15 en eis 13 (maken).
-// Werkwijze: invullen (deze pagina) -> reservering_nieuw_controleren.php (samenvatting met prijs, "Bevestigen en opslaan")
-// -> reserveringen.php?id=ID. Het concept staat tussendoor in de sessie (helpers in medewerker_functies.php).
+// DEEL: Medewerker. Pagina: nieuwe reservering voor een klant, stap 1 (invullen).
+// Eis 11: alleen een ingelogde medewerker (of beheerder) komt hier.
+// Eis 13 en 15: een reservering maken voor een klant met of zonder account.
+// Stap 2 is reservering_nieuw_controleren.php. Daar zie je de prijs en sla je op.
+// Volgorde: ophalen, er iets mee doen, laten zien.
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'medewerker');
-require_once __DIR__ . '/includes/medewerker_functies.php';
-require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';   // gedeelde velden (ook voor wijzigen)
+require_once __DIR__ . '/melle/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_reservering_formulier.php';   // dezelfde velden als bij wijzigen
 $paginaTitel = 'Nieuwe reservering';
-$extraCss = ['css/medewerker.css'];
-$extraJs = ['js/medewerker_reservering.js'];   // toont alleen het deel van de gekozen soort klant
-
-$banen = medewerkerAlleBanen($pdo);
-$klanten = medewerkerAlleKlanten($pdo);
-$vandaag = date('Y-m-d');
+$extraCss = ['melle/medewerker.css'];
+$extraJs = ['melle/medewerker_reservering.js'];
 $medewerkerId = (int) $gebruiker['id'];
+$vandaag = date('Y-m-d');
 
-// --- 1. Beginwaarden: uit de link van bezetting.php (?datum=&baan=&uur=&uren=) of standaard ---
+// --- 1. Haal op: alle banen, voor de keuzelijst ------------------------------
+$stmt = $pdo->query('SELECT id, nummer, hekjes FROM banen ORDER BY nummer');
+$banen = $stmt->fetchAll();
+
+// --- 2. Haal op: alle klanten met een account, voor de keuzelijst ------------
+$stmt = $pdo->query("SELECT id, voornaam, achternaam, email, telefoon FROM gebruikers WHERE rol = 'klant' ORDER BY achternaam, voornaam");
+$klanten = $stmt->fetchAll();
+
+// --- 3. Haal op: de beginwaarden van het formulier ---------------------------
+// Uit de link van de bezettingspagina (?datum=&baan=&uur=) of anders standaard
 $w = [
-    'soort' => 'gast', 'klant_id' => '', 'klant_telefoon' => '',
-    'gast_naam' => '', 'gast_telefoon' => '', 'gast_email' => '',
+    'soort' => 'gast',
+    'klant_id' => '',
+    'klant_telefoon' => '',
+    'gast_naam' => '',
+    'gast_telefoon' => '',
+    'gast_email' => '',
     'datum' => medewerkerGeldigeDatum(getWaarde('datum')) ? getWaarde('datum') : $vandaag,
     'start_uur' => (string) max(OPEN_UUR, min(23, (int) getWaarde('uur'))),
     'uren' => (string) max(MIN_UREN, min(MAX_UREN, (int) getWaarde('uren'))),
     'baan' => (string) max(0, min(AANTAL_BANEN, (int) getWaarde('baan'))),
-    'alleen_hekjes' => '', 'volwassenen' => '2', 'kinderen' => '0', 'snackpakket' => 'geen',
-    'kinderpartij' => '', 'vrijgezellenfeest' => '', 'opmerking' => '',
+    'alleen_hekjes' => '',
+    'volwassenen' => '2',
+    'kinderen' => '0',
+    'snackpakket' => 'geen',
+    'kinderpartij' => '',
+    'vrijgezellenfeest' => '',
+    'opmerking' => '',
 ];
 $fouten = [];
 
-// "Terug en aanpassen" vanaf de controlepagina (of na een mislukte opslag): de eerder ingevulde waarden terugzetten.
+// Kom je terug van de controlepagina? Dan de ingevulde waarden uit de sessie halen
 if (!isPost() && getWaarde('aanpassen') === '1') {
     $concept = medewerkerLeesSessieConcept('medewerker_concept', $medewerkerId);
     if ($concept !== null) {
@@ -36,19 +53,20 @@ if (!isPost() && getWaarde('aanpassen') === '1') {
     }
 }
 
-// --- 2. Verwerken als het formulier is verstuurd: alles op de server controleren, dan naar de controlepagina ---
+// --- 4. Doe er iets mee: controleren en naar de controlepagina ---------------
 if (isPost()) {
     controleerCsrf();
-    $w = medewerkerConceptWaarden($_POST);   // alleen bekende velden; de prijs komt nooit uit het formulier
-    $w = medewerkerPasBaanAan($w, $banen);   // alleen hekjes + baan zonder hekjes: automatisch een hekjesbaan zoeken
+    $w = medewerkerConceptWaarden($_POST);     // alleen bekende velden, de prijs komt nooit uit het formulier
+    $w = medewerkerPasBaanAan($w, $banen);     // alleen hekjes gevraagd: kies een baan met hekjes
     $fouten = medewerkerValideerConcept($pdo, $w)['fouten'];
     if (!$fouten) {
         medewerkerBewaarSessieConcept('medewerker_concept', $medewerkerId, $w);
         stuurDoor('reservering_nieuw_controleren.php');
     }
 }
-
 $heeftFouten = $fouten !== [];
+
+// --- 5. Laat het zien --------------------------------------------------------
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina reservering-pagina">

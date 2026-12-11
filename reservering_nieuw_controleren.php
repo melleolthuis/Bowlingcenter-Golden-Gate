@@ -1,25 +1,37 @@
 <?php
-// Nieuwe reservering namens een klant, stap 3: controleren en bevestigen (medewerker en beheerder).
-// De waarden komen uit het concept in de sessie (reservering_nieuw.php heeft ze al gevalideerd). Bij bevestigen wordt
-// alles opnieuw gecontroleerd; prijs en baan bepaalt de server. Zie ook reserveren_controleren.php (klant).
+// DEEL: Medewerker. Pagina: nieuwe reservering, stap 2 (controleren en opslaan).
+// Eis 11: alleen een ingelogde medewerker (of beheerder) komt hier.
+// Eis 13 en 15: de samenvatting met prijs bekijken en de reservering opslaan.
+// Na het opslaan gaat er een bevestigingsmail naar de klant.
+// Volgorde: ophalen, er iets mee doen, laten zien.
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'medewerker');
-require_once __DIR__ . '/includes/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_functies.php';
 $paginaTitel = 'Reservering controleren';
-$extraCss = ['css/medewerker.css'];
+$extraCss = ['melle/medewerker.css'];
 $medewerkerId = (int) $gebruiker['id'];
 
+// =============================================================================
+// A. Er is op "Bevestigen en opslaan" geklikt
+// =============================================================================
 if (isPost()) {
     controleerCsrf();
+
+    // --- 1. Haal op: de ingevulde gegevens uit de sessie ---------------------
     // Meteen uit de sessie halen en wissen: een tweede klik vindt niets meer en maakt dus geen tweede reservering.
     $concept = medewerkerNeemSessieConcept('medewerker_concept', $medewerkerId);
     if ($concept === null) {
         stuurDoor('reservering_nieuw.php');
     }
     $w = medewerkerConceptWaarden($concept);
+
+    // --- 2. Controleer nog een keer, er kan intussen iets veranderd zijn -----
     $controle = medewerkerValideerConcept($pdo, $w);
     $fouten = $controle['fouten'];
     $klant = $controle['klant'];
+
+    // --- 3. Doe er iets mee: opslaan (eis 15) --------------------------------
+    // medewerkerMaakReservering controleert dat de baan niet dubbel geboekt wordt
     $nieuwId = null;
     if (!$fouten) {
         try {
@@ -35,7 +47,12 @@ if (isPost()) {
         stuurDoor('reservering_nieuw.php?aanpassen=1');
     }
 
-    $r = medewerkerReserveringMetId($pdo, $nieuwId);
+    // --- 4. Haal op: de opgeslagen reservering (voor de mail) ----------------
+    $stmt = $pdo->prepare('SELECT r.*, b.nummer AS baan_nummer FROM reserveringen r JOIN banen b ON b.id = r.baan_id WHERE r.id = ?');
+    $stmt->execute([$nieuwId]);
+    $r = $stmt->fetch();
+
+    // --- 5. Doe er iets mee: de bevestigingsmail sturen ----------------------
     // Bevestigingsmail als er een e-mailadres is (gast_email of het account); een mailfout mag de reservering niet ongedaan maken
     $gegevens = medewerkerConceptNaarGegevens($medewerkerId, $w);
     $mailAan = $gegevens['gast_email'] ?? ($klant['email'] ?? null);
@@ -59,26 +76,36 @@ if (isPost()) {
     stuurDoor('reserveringen.php?id=' . $nieuwId);
 }
 
-// GET: zonder concept terug naar het formulier.
+// =============================================================================
+// B. De samenvatting tonen
+// =============================================================================
+
+// --- 1. Haal op: de ingevulde gegevens uit de sessie -------------------------
 $concept = medewerkerLeesSessieConcept('medewerker_concept', $medewerkerId);
 if ($concept === null) {
     stuurDoor('reservering_nieuw.php');
 }
 $w = medewerkerConceptWaarden($concept);
-// Opnieuw controleren: de beschikbaarheid kan sinds het formulier veranderd zijn.
+
+// --- 2. Controleer opnieuw: de beschikbaarheid kan sinds het formulier veranderd zijn.
 $controle = medewerkerValideerConcept($pdo, $w);
 if ($controle['fouten']) {
     zetMelding('fout', reset($controle['fouten']));
     stuurDoor('reservering_nieuw.php?aanpassen=1');
 }
+
+// --- 3. Haal op en reken uit wat op de pagina komt ---------------------------
+$stmt = $pdo->query('SELECT id, nummer, hekjes FROM banen ORDER BY nummer');
+$banen = $stmt->fetchAll();
 $klant = $controle['klant'];
 $vrijeNummers = $controle['vrijeNummers'];
-$waarschuwingen = medewerkerConceptWaarschuwingen(medewerkerAlleBanen($pdo), $w);
+$waarschuwingen = medewerkerConceptWaarschuwingen($banen, $w);
 $heeftMailOntvanger = ($klant !== null && $klant['email'] !== '') || $w['gast_email'] !== '';
 $mailConfiguratieBericht = $heeftMailOntvanger ? mailConfiguratieMelding(mailInstellingen()) : null;
 $start = (int) $w['start_uur'];
 $uren = (int) $w['uren'];
 
+// --- 4. Laat het zien --------------------------------------------------------
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina controle-pagina">

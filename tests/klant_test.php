@@ -4,7 +4,7 @@
 require __DIR__ . '/../includes/config.php';
 require __DIR__ . '/../includes/regels.php';
 require __DIR__ . '/../includes/functies.php';
-require __DIR__ . '/../includes/medewerker_functies.php';
+require __DIR__ . '/../melle/medewerker_functies.php';
 require __DIR__ . '/../includes/klant_functies.php';
 
 $klantGelukt = 0;

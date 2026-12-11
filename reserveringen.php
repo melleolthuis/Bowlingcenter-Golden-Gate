@@ -1,17 +1,21 @@
 <?php
-// Reserveringen voor medewerker (en beheerder), eis 12 en 13: lijst, detail, wijzigen en annuleren op een pagina.
-// Welke weergave? Dat bepalen de GET-waarden:
-//   reserveringen.php                       -> lijst vanaf vandaag, met een zoekveld (?zoek=...)
+// DEEL: Medewerker. Pagina: reserveringen bekijken, wijzigen en annuleren.
+// Eis 11: alleen een ingelogde medewerker (of beheerder) komt hier.
+// Eis 12: de details van een reservering inzien en aanpassen.
+// Eis 13: een reservering wijzigen (verplaatsen) en annuleren. Annuleren verwijdert niets.
+// Eis 14: de lijst vanaf vandaag, met zoeken op naam, e-mailadres of telefoonnummer.
+// Volgorde: ophalen, er iets mee doen, laten zien.
+//   reserveringen.php                       -> de lijst (?zoek=...)
 //   reserveringen.php?id=5                  -> detail van reservering 5
-//   reserveringen.php?id=5&actie=wijzigen   -> wijzigformulier (POST slaat op)
-//   reserveringen.php?id=5&actie=annuleren  -> bevestigingsscherm (POST annuleert)
+//   reserveringen.php?id=5&actie=wijzigen   -> wijzigformulier
+//   reserveringen.php?id=5&actie=annuleren  -> bevestigingsscherm
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'medewerker');
-require_once __DIR__ . '/includes/medewerker_functies.php';
-require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';   // gedeelde velden met reservering_nieuw.php
+require_once __DIR__ . '/melle/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_reservering_formulier.php';   // dezelfde velden als bij een nieuwe reservering
 $paginaTitel = 'Reserveringen';
-$extraCss = ['css/medewerker.css'];
-$extraJs = ['js/medewerker_reservering.js'];   // feest: kinderpartij en vrijgezellenfeest sluiten elkaar uit
+$extraCss = ['melle/medewerker.css'];
+$extraJs = ['melle/medewerker_reservering.js'];
 
 /** Datum met dagnaam, bijvoorbeeld "maandag 14-12-2026". */
 function datumMetDag(string $datum): string
@@ -35,94 +39,197 @@ $weergave = 'lijst';
 $fouten = [];
 $detailFout = '';
 
-// --- 1. Welke weergave? Is er een id in de URL, dan is het detail, wijzigen of annuleren ---
+// =============================================================================
+// A. Eén reservering gekozen (er staat een id in de URL)
+// =============================================================================
 if (array_key_exists('id', $_GET)) {
-    // Het id moet een positief geheel getal zijn; alles anders (abc, -1, 5x, id[]=1) is een 404
+
+    // --- 1. Haal op: welke reservering en welke actie? -----------------------
     if (!preg_match('/^[1-9][0-9]{0,9}$/', getWaarde('id'))) {
-        toonFoutpagina(404);
+        toonFoutpagina(404);   // geen geldig nummer
     }
     $id = (int) getWaarde('id');
     $actie = getWaarde('actie');
     if (!in_array($actie, ['', 'wijzigen', 'annuleren'], true)) {
         toonFoutpagina(404);
     }
-    $res = medewerkerReserveringOphalen($pdo, $id);
-    if ($res === null) {
-        toonFoutpagina(404);
+
+    // --- 2. Haal op: de reservering uit de database --------------------------
+    $stmt = $pdo->prepare(
+        "SELECT r.*, b.nummer AS baan_nummer, b.hekjes,
+                COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam,
+                COALESCE(r.gast_telefoon, g.telefoon) AS telefoon,
+                COALESCE(r.gast_email, g.email) AS email,
+                CONCAT(m.voornaam, ' ', m.achternaam) AS maker_naam,
+                CONCAT(a.voornaam, ' ', a.achternaam) AS annuleerder_naam
+         FROM reserveringen r
+         JOIN banen b ON b.id = r.baan_id
+         LEFT JOIN gebruikers g ON g.id = r.klant_id
+         LEFT JOIN gebruikers m ON m.id = r.gemaakt_door
+         LEFT JOIN gebruikers a ON a.id = r.geannuleerd_door
+         WHERE r.id = ?"
+    );
+    $stmt->execute([$id]);
+    $res = $stmt->fetch();
+    if (!$res) {
+        toonFoutpagina(404);   // deze reservering bestaat niet
     }
+
     if (isPost()) {
-        controleerCsrf();   // elke POST heeft een geldig CSRF-token nodig
+        controleerCsrf();   // komt het formulier echt van onze website?
     }
     $weergave = 'detail';
     $detailUrl = 'reserveringen.php?id=' . $id;
-    $magBewerken = medewerkerMagBewerken($res);
+    $magBewerken = medewerkerMagBewerken($res);   // actief en nog niet begonnen
     $soort = $res['klant_id'] ? 'account' : 'gast';
 
     if ($actie !== '' && !$magBewerken) {
-        // Geannuleerd of al begonnen: wijzigen en annuleren kan niet. Een POST krijgt een foutmelding, een gewone link gaat terug.
         if (!isPost()) {
             stuurDoor($detailUrl);
         }
         $detailFout = 'Deze reservering is geannuleerd of al begonnen en kan niet meer worden gewijzigd of geannuleerd.';
+
+    // --- 3. Doe er iets mee: annuleren (eis 13) ------------------------------
     } elseif ($actie === 'annuleren') {
         $weergave = 'annuleren';
         if (isPost()) {
-            if (medewerkerAnnuleerReservering($pdo, $id, (int) $gebruiker['id'])) {
-                stuurDoor($detailUrl);   // Post/Redirect/Get, zonder melding: het detail laat de status zien
+            // Niet verwijderen, alleen de status aanpassen. De baan is daarna weer vrij.
+            $stmt = $pdo->prepare(
+                "UPDATE reserveringen SET status = 'geannuleerd', geannuleerd_op = NOW(), geannuleerd_door = ?
+                 WHERE id = ? AND status = 'actief'"
+            );
+            $stmt->execute([(int) $gebruiker['id'], $id]);
+            if ($stmt->rowCount() === 1) {
+                stuurDoor($detailUrl);
             }
             $weergave = 'detail';
             $detailFout = 'Annuleren is niet gelukt: de reservering is al geannuleerd of begonnen.';
         }
+
+    // --- 4. Doe er iets mee: wijzigen (eis 12 en 13) -------------------------
     } elseif ($actie === 'wijzigen') {
         $weergave = 'wijzigen';
-        $banen = medewerkerAlleBanen($pdo);
-        // Beginwaarden uit de database. Bij een account staat het eigen telefoonnummer in klant_telefoon.
+
+        // 4a. Haal op: alle banen, voor de keuzelijst
+        $stmt = $pdo->query('SELECT id, nummer, hekjes FROM banen ORDER BY nummer');
+        $banen = $stmt->fetchAll();
+
+        // 4b. Zet de gegevens van nu in het formulier
         $w = [
-            'klant_id' => (string) $res['klant_id'], 'klant_telefoon' => (string) $res['gast_telefoon'],
-            'gast_naam' => (string) $res['gast_naam'], 'gast_telefoon' => (string) $res['gast_telefoon'], 'gast_email' => (string) $res['gast_email'],
-            'datum' => $res['datum'], 'start_uur' => (string) $res['start_uur'], 'uren' => (string) $res['uren'],
-            'baan' => (string) $res['baan_nummer'], 'volwassenen' => (string) $res['volwassenen'], 'kinderen' => (string) $res['kinderen'],
-            'snackpakket' => $res['snackpakket'], 'kinderpartij' => $res['kinderpartij'] ? '1' : '',
-            'vrijgezellenfeest' => $res['vrijgezellenfeest'] ? '1' : '', 'opmerking' => (string) $res['opmerking'],
+            'klant_id' => (string) $res['klant_id'],
+            'klant_telefoon' => (string) $res['gast_telefoon'],
+            'gast_naam' => (string) $res['gast_naam'],
+            'gast_telefoon' => (string) $res['gast_telefoon'],
+            'gast_email' => (string) $res['gast_email'],
+            'datum' => $res['datum'],
+            'start_uur' => (string) $res['start_uur'],
+            'uren' => (string) $res['uren'],
+            'baan' => (string) $res['baan_nummer'],
+            'volwassenen' => (string) $res['volwassenen'],
+            'kinderen' => (string) $res['kinderen'],
+            'snackpakket' => $res['snackpakket'],
+            'kinderpartij' => $res['kinderpartij'] ? '1' : '',
+            'vrijgezellenfeest' => $res['vrijgezellenfeest'] ? '1' : '',
+            'opmerking' => (string) $res['opmerking'],
         ];
+
         if (isPost()) {
-            // Ingevulde waarden overnemen. De klant zelf (klant_id) komt uit de database, nooit uit het formulier.
+            // 4c. Haal op: wat is er ingevuld? De klant zelf (klant_id) kan niet veranderen.
             foreach (array_keys($w) as $veld) {
                 if ($veld !== 'klant_id') {
                     $w[$veld] = postWaarde($veld);
                 }
             }
+
+            // 4d. Controleer de invoer
             $fouten = medewerkerValideerContact($soort, $w) + medewerkerValideerReservering($w);
             if (!isset($fouten['baan']) && (int) $w['baan'] < 1) {
                 $fouten['baan'] = 'Kies een baan.';
             }
+
+            // 4e. Opslaan. Deze functie controleert ook of de baan vrij is.
             if (!$fouten) {
                 $contact = medewerkerContactGegevens($soort, $w);
                 $resultaat = medewerkerWijzigReservering($pdo, $id, [
-                    'gast_naam' => $contact['gast_naam'], 'gast_email' => $contact['gast_email'], 'gast_telefoon' => $contact['gast_telefoon'],
-                    'datum' => $w['datum'], 'start_uur' => (int) $w['start_uur'], 'uren' => (int) $w['uren'], 'baan_nummer' => (int) $w['baan'],
-                    'volwassenen' => (int) $w['volwassenen'], 'kinderen' => (int) $w['kinderen'], 'snackpakket' => $w['snackpakket'],
-                    'kinderpartij' => $w['kinderpartij'] === '1', 'vrijgezellenfeest' => $w['vrijgezellenfeest'] === '1',
+                    'gast_naam' => $contact['gast_naam'],
+                    'gast_email' => $contact['gast_email'],
+                    'gast_telefoon' => $contact['gast_telefoon'],
+                    'datum' => $w['datum'],
+                    'start_uur' => (int) $w['start_uur'],
+                    'uren' => (int) $w['uren'],
+                    'baan_nummer' => (int) $w['baan'],
+                    'volwassenen' => (int) $w['volwassenen'],
+                    'kinderen' => (int) $w['kinderen'],
+                    'snackpakket' => $w['snackpakket'],
+                    'kinderpartij' => $w['kinderpartij'] === '1',
+                    'vrijgezellenfeest' => $w['vrijgezellenfeest'] === '1',
                     'opmerking' => $w['opmerking'],
                 ]);
                 if ($resultaat === true) {
-                    stuurDoor($detailUrl);   // Post/Redirect/Get, zonder melding
+                    stuurDoor($detailUrl);
                 }
                 $fouten = $resultaat;   // bijvoorbeeld: baan bezet
             }
             if (isset($fouten['reservering'])) {
-                $weergave = 'detail';   // niet meer te wijzigen: toon het detail met de foutmelding
+                $weergave = 'detail';
                 $detailFout = $fouten['reservering'];
                 $fouten = [];
             }
         }
     }
+
+// =============================================================================
+// B. Geen id: de lijst met reserveringen (eis 14)
+// =============================================================================
 } else {
-    // --- 2. De lijst: alle reserveringen vanaf vandaag, eventueel gezocht op naam, e-mail of telefoon ---
+
+    // --- 1. Haal op: waar wordt op gezocht? (uit de URL) ---------------------
     $zoekterm = medewerkerZoekterm($_GET);
-    $rijen = medewerkerZoekReserveringen($pdo, $zoekterm, date('Y-m-d'));
+
+    // --- 2. Doe er iets mee: de voorwaarden voor de zoekopdracht maken -------
+    $waar = ['r.datum >= ?'];          // altijd: vandaag en later
+    $waarden = [date('Y-m-d')];
+    if ($zoekterm !== '') {
+        // Zoeken op naam en e-mailadres, van klanten met en zonder account
+        $patroon = '%' . medewerkerLikeEscape($zoekterm) . '%';
+        $delen = [
+            "CONCAT(g.voornaam, ' ', g.achternaam) LIKE ? ESCAPE '|'",
+            "r.gast_naam LIKE ? ESCAPE '|'",
+            "g.email LIKE ? ESCAPE '|'",
+            "r.gast_email LIKE ? ESCAPE '|'",
+        ];
+        array_push($waarden, $patroon, $patroon, $patroon, $patroon);
+
+        // Lijkt het op een telefoonnummer? Dan ook zoeken zonder spaties, streepjes, haakjes en plus
+        $nummer = medewerkerTelefoonKern($zoekterm);
+        if ($nummer !== null) {
+            foreach (['g.telefoon', 'r.gast_telefoon'] as $kolom) {
+                $delen[] = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE($kolom, ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') LIKE ? ESCAPE '|'";
+                $waarden[] = '%' . medewerkerLikeEscape($nummer) . '%';
+            }
+        }
+        $waar[] = '(' . implode(' OR ', $delen) . ')';
+    }
+
+    // --- 3. Haal op: de reserveringen uit de database ------------------------
+    // In de SQL staan alleen vaste stukjes en vraagtekens, de invoer gaat apart mee
+    $stmt = $pdo->prepare(
+        "SELECT r.*, b.nummer AS baan_nummer,
+                COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam,
+                COALESCE(r.gast_telefoon, g.telefoon) AS telefoon
+         FROM reserveringen r
+         JOIN banen b ON b.id = r.baan_id
+         LEFT JOIN gebruikers g ON g.id = r.klant_id
+         WHERE " . implode(' AND ', $waar) . "
+         ORDER BY r.datum, r.start_uur, b.nummer"
+    );
+    $stmt->execute($waarden);
+    $rijen = $stmt->fetchAll();
 }
 
+// =============================================================================
+// C. Laat het zien
+// =============================================================================
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina">

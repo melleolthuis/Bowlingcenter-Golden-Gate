@@ -1,37 +1,50 @@
 <?php
-// Bezetting: dagoverzicht van de banen voor medewerker (en beheerder), eis 14.
+// DEEL: Medewerker. Pagina: bezettingsoverzicht van een dag.
+// Eis 11: alleen een ingelogde medewerker (of beheerder) komt hier.
+// Eis 14: per baan en per uur zien wat bezet en vrij is, met de bezettingsgraad.
+// Volgorde: ophalen, er iets mee doen, laten zien.
 require __DIR__ . '/includes/start.php';
-// Een medewerkerspagina is ook voor de beheerder (zie rolToegestaan in regels.php)
 $gebruiker = beveiligPagina($pdo, 'medewerker');
-require_once __DIR__ . '/includes/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_functies.php';
 $paginaTitel = 'Bezetting';
-$extraCss = ['css/medewerker.css'];
+$extraCss = ['melle/medewerker.css'];
 
-// --- 1. De datum uit de URL (?datum=JJJJ-MM-DD); ongeldig of leeg = vandaag ---
+// --- 1. Haal op: welke dag? (uit de URL, ?datum=JJJJ-MM-DD) ------------------
 $vandaag = date('Y-m-d');
 $datum = getWaarde('datum');
-if ($datum === '') {
-    $datum = $vandaag;
-} elseif (!medewerkerGeldigeDatum($datum)) {
-    $datum = $vandaag; // ongeldige datum: stil terug naar vandaag
+if (!medewerkerGeldigeDatum($datum)) {
+    $datum = $vandaag;   // leeg of ongeldig: toon vandaag
 }
 
-// --- 2. De gegevens van die dag ophalen (prepared statements in medewerker_functies.php) ---
+// --- 2. Haal op: alle banen --------------------------------------------------
+$stmt = $pdo->query('SELECT id, nummer, hekjes FROM banen ORDER BY nummer');
+$banen = $stmt->fetchAll();
+
+// --- 3. Haal op: de reserveringen van die dag, met de naam van de klant ------
+$stmt = $pdo->prepare(
+    "SELECT r.*, b.nummer AS baan_nummer, b.hekjes,
+            COALESCE(CONCAT(g.voornaam, ' ', g.achternaam), r.gast_naam) AS klantnaam
+     FROM reserveringen r
+     JOIN banen b ON b.id = r.baan_id
+     LEFT JOIN gebruikers g ON g.id = r.klant_id
+     WHERE r.datum = ?
+     ORDER BY r.start_uur, b.nummer"
+);
+$stmt->execute([$datum]);
+$reserveringen = $stmt->fetchAll();
+
+// --- 4. Doe er iets mee: het rooster en de cijfers van de dag ----------------
 $open = OPEN_UUR;
 $sluit = sluitUur($datum);
-$banen = medewerkerAlleBanen($pdo);
-$reserveringen = medewerkerReserveringenVanDag($pdo, $datum);
 $raster = medewerkerBouwRaster($reserveringen);
-
-// --- 3. Cijfers voor de samenvatting ---
-$actief = medewerkerActieve($reserveringen);
-$aantalActief = count($actief);
+$aantalActief = count(medewerkerActieve($reserveringen));
 $aantalGeannuleerd = count($reserveringen) - $aantalActief;
 $graad = medewerkerBezettingsgraad($reserveringen, $datum);
 $bezetUren = medewerkerBezetteBaanuren($reserveringen, $datum);
 $totaalUren = AANTAL_BANEN * ($sluit - $open);
 $vrijeUren = $totaalUren - $bezetUren;
 
+// --- 5. Laat het zien --------------------------------------------------------
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="container pagina">

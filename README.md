@@ -8,7 +8,7 @@ Oefenexamen (groepsproject). PHP 8 + PDO + MariaDB/MySQL, zonder framework. De w
 3. Voer in de projectmap `composer install` uit. De lokale databaseverbinding staat in `includes/db.php`.
 4. Open de map onder `htdocs` via `http://localhost/<projectmap>/`.
 5. Gebruik voor tests de PHP-versie die bij XAMPP hoort, zodat database-tests niet stilletjes worden overgeslagen door een PHP-installatie zonder MySQL-driver:
-   - macOS: `/Applications/XAMPP/xamppfiles/bin/php tests/klant_test.php` (en vervang de bestandsnaam voor `auth_test.php`, `regels_test.php`, `medewerker_test.php` of `games_test.php`).
+   - macOS: `/Applications/XAMPP/xamppfiles/bin/php tests/klant_test.php` (en vervang de bestandsnaam voor `auth_test.php`, `regels_test.php`, `games_test.php`; de medewerkertest staat in `melle/medewerker_test.php`).
    - Windows: `C:\xampp\php\php.exe tests\klant_test.php` (en vervang de bestandsnaam voor een andere test).
 
 ## E-mail lokaal instellen (iedere teamgenoot)
@@ -41,7 +41,7 @@ games.php                                  games (eisen 6-10)
 bezetting.php reserveringen.php reservering_nieuw.php   medewerker (eisen 11-15)
 contactberichten.php                       beheerder
 includes/  config, regels (pure rekenregels), functies, auth, db, menu, header, footer, cookiebanner, start, <deel>_functies
-css/       style.css (gedeeld) + klant.css, games.css, medewerker.css
+css/       style.css (gedeeld) + klant.css, games.css (medewerker.css staat in melle/)
 js/        menu.js, cookies.js
 migraties/ database-wijzigingen    tests/  unittests    docs/  werkafspraken.md
 bowling.sql  router.php (alleen php -S)  .htaccess (Apache)

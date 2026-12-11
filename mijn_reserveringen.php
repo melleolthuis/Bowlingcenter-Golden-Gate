@@ -1,8 +1,8 @@
 <?php
 require __DIR__ . '/includes/start.php';
 $gebruiker = beveiligPagina($pdo, 'klant');
-require_once __DIR__ . '/includes/medewerker_functies.php';
-require_once __DIR__ . '/includes/medewerker_reservering_formulier.php';
+require_once __DIR__ . '/melle/medewerker_functies.php';
+require_once __DIR__ . '/melle/medewerker_reservering_formulier.php';
 require_once __DIR__ . '/includes/klant_functies.php';
 
 $klantId = (int) $gebruiker['id'];

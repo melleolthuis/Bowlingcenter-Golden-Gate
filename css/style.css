@@ -1,5 +1,5 @@
 /* Bowlingcenter Golden Gate - gedeelde stijl. Mobile first.
-   Eigen CSS van een deel hoort in css/klant.css, css/games.css of css/medewerker.css.
+   Eigen CSS van een deel hoort in css/klant.css, css/games.css of melle/medewerker.css.
    Geen inline style="..." gebruiken: de Content-Security-Policy staat dat niet toe. */
 
 :root {
